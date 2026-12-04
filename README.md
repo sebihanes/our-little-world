@@ -36,11 +36,13 @@ Toată grafica este pixel art procedurală, generată în cod (`src/game/art`), 
 4. Publică regulile de securitate. Ai două variante:
    - **Din consolă:** Realtime Database → tab-ul **Rules** → înlocuiește tot conținutul cu
      [`database.rules.json`](database.rules.json) → **Publish**.
-   - **Din CLI:** `npx firebase-tools login`, apoi
-     `npx firebase-tools deploy --only database --project <id-ul-proiectului>`.
+   - **Din CLI:** `npx firebase-tools login`, apoi `npx firebase-tools deploy --only database`
+     (proiectul implicit e setat în `.firebaserc`).
 5. **Project settings (⚙) → General → Your apps → `</>` (Web)** → dă-i un nume → **Register app**.
    Copiază valorile din `firebaseConfig`.
-6. În rădăcina proiectului: copiază `.env.example` în `.env.local` și completează:
+6. Pentru proiectul actual (`our-little-world-f4401`), valorile sunt deja în `.env` (inclus în repository), iar
+   `npm run dev` și build-ul le folosesc automat. Pentru alt proiect, editează `.env` sau copiază
+   `.env.example` în `.env.local` și completează:
 
    ```env
    VITE_FIREBASE_API_KEY=AIza...
@@ -110,10 +112,9 @@ telefonul sau laptopul lui, de oriunde.
 ## 4. Publicare pe GitHub Pages
 
 1. Creează un repository pe GitHub și urcă proiectul (`git push` pe `main`).
-2. **Settings → Secrets and variables → Actions → New repository secret.** Adaugă cele 5 valori din
-   `.env.local` cu exact aceleași nume:
-   `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`,
-   `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`.
+2. Configurația Firebase pentru producție se află în [`.env`](.env), care e inclus în
+   repository. Valorile sunt publice prin natura lor; accesul e controlat de reguli. Nu e nevoie de GitHub
+   Secrets. Dacă folosești alt proiect Firebase, schimbă valorile din acest fișier.
 3. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
 4. Fă un push pe `main` (sau rulează manual workflow-ul din tab-ul **Actions**).
    [`deploy.yml`](.github/workflows/deploy.yml) compilează jocul cu calea corectă (`/<nume-repo>/`) și îl publică.
