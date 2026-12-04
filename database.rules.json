@@ -1,0 +1,108 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "worlds": {
+          "$worldId": {
+            ".validate": "newData.hasChildren(['name', 'joinedAt'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 32" },
+            "joinedAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "worlds": {
+      "$worldId": {
+        ".read": "auth != null && (data.child('slots/owner/uid').val() === auth.uid || data.child('slots/partner/uid').val() === auth.uid)",
+        ".write": "auth != null && !data.exists() && newData.child('slots/owner/uid').val() === auth.uid && !newData.child('slots/partner').exists()",
+        ".validate": "newData.hasChildren(['meta', 'invite', 'slots'])",
+
+        "meta": {
+          ".write": "auth != null && (root.child('worlds').child($worldId).child('slots/owner/uid').val() === auth.uid || root.child('worlds').child($worldId).child('slots/partner/uid').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['name', 'createdAt', 'createdBy'])",
+          "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 32" },
+          "createdAt": { ".validate": "newData.isNumber() && ((data.exists() && newData.val() === data.val()) || (!data.exists() && newData.val() <= now))" },
+          "createdBy": { ".validate": "newData.isString() && ((data.exists() && newData.val() === data.val()) || (!data.exists() && newData.val() === auth.uid))" },
+          "$other": { ".validate": false }
+        },
+
+        "invite": {
+          "token": { ".validate": "newData.isString() && newData.val().length >= 20 && newData.val().length <= 64" },
+          "$other": { ".validate": false }
+        },
+
+        "slots": {
+          "owner": {
+            ".validate": "newData.hasChildren(['uid', 'joinedAt'])",
+            "uid": { ".validate": "newData.isString()" },
+            "joinedAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "$other": { ".validate": false }
+          },
+          "partner": {
+            ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && root.child('worlds').child($worldId).child('slots/owner/uid').val() !== auth.uid && newData.child('token').val() === root.child('worlds').child($worldId).child('invite/token').val()",
+            ".validate": "newData.hasChildren(['uid', 'token', 'joinedAt'])",
+            "uid": { ".validate": "newData.isString()" },
+            "token": { ".validate": "newData.isString()" },
+            "joinedAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "$other": { ".validate": false }
+          },
+          "$other": { ".validate": false }
+        },
+
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (root.child('worlds').child($worldId).child('slots/owner/uid').val() === auth.uid || root.child('worlds').child($worldId).child('slots/partner/uid').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['name', 'appearance', 'x', 'y', 'dir', 'moving'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16" },
+            "appearance": {
+              ".validate": "newData.hasChildren(['skin', 'hair', 'hairStyle', 'outfit', 'accessory'])",
+              "skin": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 32" },
+              "hair": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 32" },
+              "hairStyle": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 32" },
+              "outfit": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 32" },
+              "accessory": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 32" },
+              "$other": { ".validate": false }
+            },
+            "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8192" },
+            "y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8192" },
+            "dir": { ".validate": "newData.val() === 'down' || newData.val() === 'up' || newData.val() === 'left' || newData.val() === 'right'" },
+            "moving": { ".validate": "newData.isBoolean()" },
+            "updatedAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "emote": {
+              ".validate": "newData.hasChildren(['type', 'at'])",
+              "type": { ".validate": "newData.val() === 'heart' || newData.val() === 'happy' || newData.val() === 'music' || newData.val() === 'flower'" },
+              "at": { ".validate": "newData.isNumber() && newData.val() <= now" },
+              "$other": { ".validate": false }
+            },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "presence": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (root.child('worlds').child($worldId).child('slots/owner/uid').val() === auth.uid || root.child('worlds').child($worldId).child('slots/partner/uid').val() === auth.uid)",
+            "connections": {
+              "$connectionId": { ".validate": "newData.isBoolean()" }
+            },
+            "lastSeen": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "state": {
+          ".write": "auth != null && (root.child('worlds').child($worldId).child('slots/owner/uid').val() === auth.uid || root.child('worlds').child($worldId).child('slots/partner/uid').val() === auth.uid)"
+        },
+
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

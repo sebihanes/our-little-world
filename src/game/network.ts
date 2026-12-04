@@ -1,0 +1,34 @@
+import type { Appearance, Direction, EmoteEvent, EmoteType } from '../shared/types';
+
+/**
+ * The game only talks to the outside world through this interface. The Phaser code never
+ * imports Firebase, which keeps the transport swappable and the scenes testable.
+ */
+
+export interface LocalPlayerState {
+  x: number;
+  y: number;
+  dir: Direction;
+  moving: boolean;
+}
+
+export interface RemotePlayerState extends LocalPlayerState {
+  uid: string;
+  name: string;
+  appearance: Appearance;
+  online: boolean;
+  emote: EmoteEvent | null;
+}
+
+export interface GameNetwork {
+  readonly worldId: string;
+  readonly localUid: string;
+  readonly localName: string;
+  readonly localAppearance: Appearance;
+  /** Where the local player starts (their last saved position). */
+  readonly spawn: LocalPlayerState;
+  /** Called every frame; the implementation throttles network writes. */
+  publishState(state: LocalPlayerState): void;
+  sendEmote(type: EmoteType): void;
+  subscribeRemotes(cb: (players: RemotePlayerState[]) => void): () => void;
+}

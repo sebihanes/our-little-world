@@ -1,2 +1,200 @@
-# our-little-world
-A cozy multiplayer world for two.
+# Our Little World 💗
+
+O lume cozy, în pixel art, pentru doi. Fiecare intră de pe dispozitivul lui, vă vedeți și vă plimbați
+împreună în timp real, iar lumea rămâne salvată între sesiuni.
+
+**Stack:** React + TypeScript + Vite · Phaser 3 · Firebase Realtime Database · Firebase Anonymous Auth ·
+GitHub Pages + GitHub Actions.
+
+## Ce face acum
+
+- Ecran principal cu **Create World** / **Join World** și lista lumilor tale („Continue”).
+- **Link privat de invitație** (token secret). O lume are **exact doi jucători**: după ce intră partenerul,
+  linkul nu mai funcționează pentru nimeni altcineva. Asta e impus de regulile Firebase, nu doar de UI.
+- **Editor de personaj**: nume, ten, culoarea și stilul părului, ținută, accesoriu, cu previzualizare animată.
+  Aspectul se poate schimba oricând din joc („Look”).
+- **Multiplayer real**: poziție, direcție și animație sincronizate (~10 actualizări/s, interpolate lin).
+- **Prezență**: indicator online/offline pentru partener, cu „last seen”. La închiderea tab-ului sau la
+  pierderea conexiunii, serverul marchează jucătorul offline (`onDisconnect`).
+- **Reconectare automată**: banner „Reconnecting…”; la revenire se retrimite ultima poziție.
+- **Persistență**: fiecare reintră unde a rămas. Fiecare poate juca și singur.
+- Hartă inițială: căsuță, fântână, iaz cu ponton, grădină îngrădită (pregătită pentru farming), strat de flori
+  în formă de inimă, cireși, felinare, petale, fluturi. Coliziuni, cameră care urmărește jucătorul, y-sorting.
+- **Controale**: WASD / săgeți, Shift = alergare, 1–4 = emote-uri. Pe telefon: joystick virtual (atingi
+  oriunde în stânga-jos și tragi) și butoane pentru emote.
+
+Toată grafica este pixel art procedurală, generată în cod (`src/game/art`), deci nu există fișiere externe de asset-uri.
+
+---
+
+## 1. Configurarea Firebase (o singură dată, ~5 minute)
+
+1. Intră pe <https://console.firebase.google.com> → **Add project** (Google Analytics nu e necesar).
+2. **Build → Authentication → Get started → Sign-in method → Anonymous → Enable → Save.**
+3. **Build → Realtime Database → Create database.** Alege o regiune (ex. `europe-west1`) și pornește în
+   **locked mode**.
+4. Publică regulile de securitate. Ai două variante:
+   - **Din consolă:** Realtime Database → tab-ul **Rules** → înlocuiește tot conținutul cu
+     [`database.rules.json`](database.rules.json) → **Publish**.
+   - **Din CLI:** `npx firebase-tools login`, apoi
+     `npx firebase-tools deploy --only database --project <id-ul-proiectului>`.
+5. **Project settings (⚙) → General → Your apps → `</>` (Web)** → dă-i un nume → **Register app**.
+   Copiază valorile din `firebaseConfig`.
+6. În rădăcina proiectului: copiază `.env.example` în `.env.local` și completează:
+
+   ```env
+   VITE_FIREBASE_API_KEY=AIza...
+   VITE_FIREBASE_AUTH_DOMAIN=proiectul-tau.firebaseapp.com
+   VITE_FIREBASE_DATABASE_URL=https://proiectul-tau-default-rtdb.europe-west1.firebasedatabase.app
+   VITE_FIREBASE_PROJECT_ID=proiectul-tau
+   VITE_FIREBASE_APP_ID=1:123...:web:abc...
+   ```
+
+   `VITE_FIREBASE_DATABASE_URL` se vede și sus, în pagina Realtime Database → Data.
+
+> Configurația web Firebase nu este o parolă: ajunge oricum în browser. Securitatea vine din
+> `database.rules.json`, care permite accesul doar membrilor fiecărei lumi.
+
+## 2. Rulare locală
+
+Necesită **Node.js 20+**.
+
+```bash
+npm install
+npm run dev
+```
+
+Deschide adresa afișată (implicit <http://localhost:5173>).
+
+### Varianta fără proiect Firebase (emulatoare)
+
+Utilă pentru dezvoltare. Necesită și **Java 11+**.
+
+```bash
+npm run emulators      # terminal 1: Auth + Realtime Database locale, cu regulile din proiect
+npm run dev:emulator   # terminal 2: jocul, conectat la emulatoare
+```
+
+Datele din emulatoare se șterg la oprire.
+
+### Testele regulilor de securitate
+
+```bash
+npm run test:rules
+```
+
+Pornește emulatoarele, creează trei clienți anonimi reali (proprietar, partener, străin) și verifică:
+creare lume, invitație cu token greșit sau corect, limita de doi jucători, cine poate citi și scrie ce,
+validarea datelor, sincronizarea în timp real și prezența cu `onDisconnect`.
+
+## 3. Testare pe două dispozitive
+
+**Pe același calculator:** deschide jocul într-o fereastră normală și într-una **Incognito** (sau în alt
+browser). Fiecare fereastră e un jucător anonim diferit. Creează lumea în prima, apasă **Invite → Copy link**
+și deschide linkul în a doua.
+
+**Calculator + telefon, în aceeași rețea Wi-Fi:**
+
+1. `npm run dev`. Vite afișează și o adresă `Network: http://192.168.x.x:5173`.
+2. Pe calculator, deschide jocul **pe adresa de rețea** (nu pe `localhost`), ca linkul de invitație să
+   conțină o adresă accesibilă de pe telefon.
+3. Creează lumea, apasă **Invite** și trimite-ți linkul pe telefon (sau scanează-l, sau trimite-l pe chat).
+4. Deschide linkul pe telefon, alege-ți personajul și intră. Ar trebui să vă vedeți reciproc mișcându-vă.
+
+Dacă Windows întreabă de firewall pentru Node.js, permite accesul în rețeaua privată. Cu emulatoare
+(`npm run dev:emulator`) funcționează la fel: emulatoarele ascultă în rețeaua locală.
+
+**Cel mai simplu test real:** după publicarea pe GitHub Pages (pasul 4), fiecare deschide linkul de pe
+telefonul sau laptopul lui, de oriunde.
+
+## 4. Publicare pe GitHub Pages
+
+1. Creează un repository pe GitHub și urcă proiectul (`git push` pe `main`).
+2. **Settings → Secrets and variables → Actions → New repository secret.** Adaugă cele 5 valori din
+   `.env.local` cu exact aceleași nume:
+   `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`,
+   `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`.
+3. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
+4. Fă un push pe `main` (sau rulează manual workflow-ul din tab-ul **Actions**).
+   [`deploy.yml`](.github/workflows/deploy.yml) compilează jocul cu calea corectă (`/<nume-repo>/`) și îl publică.
+5. Jocul apare la `https://<utilizator>.github.io/<nume-repo>/`.
+6. În Firebase: **Authentication → Settings → Authorized domains → Add domain** → `<utilizator>.github.io`.
+
+Linkurile de invitație folosesc `?world=...&invite=...`, deci nu e nevoie de rutare pe server. După intrare,
+tokenul dispare din bara de adrese; rămâne doar `?world=...`, ca refresh-ul să te readucă direct în lume.
+
+## Identitate și limitări de știut
+
+- Contul este **anonim și legat de browser**. Revenind pe același dispozitiv și browser, ești recunoscut
+  automat. Dacă ștergi datele site-ului, folosești alt browser sau Incognito, ești un jucător nou și nu mai
+  ai acces la lume (ea e deja „plină”). O etapă viitoare firească: legarea contului anonim de Google/e-mail
+  (Firebase `linkWithCredential`), fără pierderea datelor.
+- Hosting-ul este static (GitHub Pages). Toată logica de securitate stă în regulile Realtime Database.
+
+---
+
+## Arhitectură
+
+```
+src/
+├── App.tsx                  # fluxul de ecrane: home → join/create → personaj → joc
+├── firebase/                # inițializare, auth anonim, căi în baza de date
+├── services/
+│   ├── worldService.ts      # creare/intrare în lume, invitații, lista lumilor
+│   ├── playerService.ts     # profilul jucătorului
+│   └── WorldSession.ts      # sesiunea live: sync poziție, prezență, emote, reconectare
+├── shared/                  # tipuri și paletele de aspect (comune UI + joc)
+├── game/                    # Phaser; NU importă Firebase
+│   ├── network.ts           # interfața GameNetwork (singurul contact cu exteriorul)
+│   ├── scenes/              # BootScene (generează texturi), WorldScene
+│   ├── entities/            # Character, LocalPlayer, RemotePlayer (interpolare)
+│   ├── world/               # hartă deterministă + catalog de obiecte (coliziuni, lumini)
+│   ├── systems/             # GameSystem + SystemManager; AmbientSystem ca exemplu
+│   ├── art/                 # pixel art procedural: personaje, teren, obiecte, efecte
+│   └── input/               # tastatură + joystick virtual
+└── ui/                      # ecrane și HUD (React)
+```
+
+**Modelul de date** (aceleași căi ca în `database.rules.json`):
+
+```
+worlds/{worldId}/
+  meta        { name, createdAt, createdBy }
+  invite      { token }                         # citibil doar de membri
+  slots/owner   { uid, joinedAt }
+  slots/partner { uid, token, joinedAt }        # poate fi revendicat o singură dată, cu tokenul corect
+  players/{uid} { name, appearance, x, y, dir, moving, updatedAt, emote }
+  presence/{uid} { connections/{id}: true, lastSeen }
+  state/{system}/...                            # rezervat pentru sistemele viitoare
+users/{uid}/worlds/{worldId} { name, joinedAt } # „Your worlds”
+```
+
+### Cum adaugi farming, crafting, animale, construcții sau quest-uri
+
+Fiecare funcționalitate devine un `GameSystem` (`src/game/systems/GameSystem.ts`) înregistrat în `WorldScene`:
+
+```ts
+this.systems.add(new FarmingSystem());
+```
+
+Un sistem primește `{ scene, map, network }`, își creează sprite-urile și input-ul și își sincronizează propria
+bucată de date sub `worlds/{worldId}/state/{systemId}` (calea `paths.state(...)`). Pași concreți pentru farming:
+
+1. Extinde `GameNetwork` cu metode pentru starea sistemului (ex. `subscribeState` / `writeState`) și implementează-le în `WorldSession`.
+2. Adaugă reguli de validare sub `worlds/$worldId/state/farming` (scrierea e deja restrânsă la membri).
+3. Desenează culturile în `src/game/art/` și înregistrează texturile în `textures.ts`.
+4. Grădina îngrădită de lângă casă (sol `Ground.Soil`) e deja pe hartă, pregătită pentru plantat.
+
+Obiectele statice noi (bancuri de lucru, țarcuri, clădiri) se adaugă în `world/objectCatalog.ts` (dimensiune,
+coliziune, lumină) plus o funcție de desen în `art/objectArt.ts`.
+
+## Scripturi
+
+| Comandă                | Ce face                                                          |
+| ---------------------- | ---------------------------------------------------------------- |
+| `npm run dev`          | server de dezvoltare (accesibil și din rețeaua locală)           |
+| `npm run build`        | verificare TypeScript + build de producție în `dist/`            |
+| `npm run preview`      | servește build-ul local                                          |
+| `npm run emulators`    | pornește emulatoarele Firebase (Auth + Database)                 |
+| `npm run dev:emulator` | jocul conectat la emulatoare                                     |
+| `npm run test:rules`   | testele end-to-end ale regulilor și sincronizării, pe emulatoare |
