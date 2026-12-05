@@ -446,7 +446,8 @@ await expectDenied('a chicken cannot live in a chest', () =>
 await expectDenied('an animal cannot change kind', () => update(ref(owner.db, path('state/animals/achick1')), { k: 'cow' }));
 await expectDenied('animals cannot be deleted', () => set(ref(owner.db, path('state/animals/achick1')), null));
 await expectOk('collecting an egg is claimed once', async () => {
-  const t = Date.now();
+  // a moment later than the chicken's arrival, even on a very fast machine
+  const t = Date.now() + 1000;
   const collect = (db) => tx(db, path('state/animals/achick1'), (cur) => (cur && cur.c < t ? { ...cur, c: t } : undefined));
   const [a, b] = await Promise.all([collect(owner.db), collect(partner.db)]);
   if ([a, b].filter((r) => r.committed).length !== 1) throw new Error('egg collected twice');
