@@ -48,4 +48,9 @@ Reguli:
 - O lume are exact doi jucători (owner + partner, prin link de invitație cu token).
 - Sistemele viitoare (farming, crafting, animale, construcții, quest-uri) se pun sub `worlds/{id}/state/{system}`.
   Vezi secțiunea „Arhitectură” din `README.md`.
+- Lumea e generată determinist (`WORLD_SEED`); interioarele (casă, peșteră) sunt în același spațiu de coordonate,
+  la dreapta hărții exterioare, deci zona = poziția. Ora și vremea derivă din ceasul serverului (fără scrieri).
+- Verificare vizuală: `/?preview` (doar `npm run dev`; parametri `x`, `y`, `hour`, `rain`, `partner`, `island`),
+  capturi cu Chrome headless (puppeteer-core în scratchpad). În dev, jocul e expus ca `window.__game`.
+- Phaser RenderTexture nu mai acceptă desene după `resize()`: realocă (vezi `LightingSystem.allocate`).
 - Răspunde proprietarului în limba română.

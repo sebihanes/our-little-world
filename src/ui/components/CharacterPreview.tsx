@@ -10,7 +10,7 @@ interface Props {
   className?: string;
 }
 
-const WALK_CYCLE = [1, 0, 2, 0];
+const WALK_CYCLE = [2, 3, 4, 5, 6, 7];
 
 /** Renders the exact in-game sprite, scaled up with crisp pixels. */
 export function CharacterPreview({ appearance, dir = 'down', walking = false, scale = 6, className }: Props) {

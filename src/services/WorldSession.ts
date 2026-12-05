@@ -48,6 +48,7 @@ export class WorldSession implements GameNetwork {
   private lastSentAt = 0;
   private flushTimer: number | undefined;
 
+  private serverOffset = 0;
   private players: Record<string, PlayerRecord> = {};
   private presence: Record<string, PresenceRecord> = {};
   private slots: WorldSlots = {};
@@ -88,6 +89,24 @@ export class WorldSession implements GameNetwork {
     this.remoteListeners.add(cb);
     cb(this.remoteStates());
     return () => this.remoteListeners.delete(cb);
+  }
+
+  serverNow(): number {
+    return Date.now() + this.serverOffset;
+  }
+
+  subscribeWorldState(key: string, cb: Listener<unknown>): () => void {
+    const off = onValue(
+      ref(this.db, paths.state(this.worldId, key)),
+      (snap) => cb(snap.val()),
+      (err) => console.warn(`[session] state/${key} listener failed`, err),
+    );
+    this.unsubs.push(off);
+    return off;
+  }
+
+  async setWorldState(key: string, value: Record<string, unknown>): Promise<void> {
+    await update(ref(this.db, paths.state(this.worldId, key)), { ...value, updatedAt: serverTimestamp() });
   }
 
   // ---------- UI-facing ----------
@@ -137,6 +156,12 @@ export class WorldSession implements GameNetwork {
         this.connected = snap.val() === true;
         this.connectionListeners.forEach((l) => l(this.connected));
         if (this.connected) void this.registerPresence();
+      }),
+    );
+
+    this.unsubs.push(
+      onValue(ref(db, '.info/serverTimeOffset'), (snap) => {
+        this.serverOffset = Number(snap.val()) || 0;
       }),
     );
 

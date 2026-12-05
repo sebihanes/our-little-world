@@ -10,7 +10,7 @@ export async function createGame(parent: HTMLElement, network: GameNetwork): Pro
   } catch {
     // Fall back to the monospace font.
   }
-  return new Phaser.Game({
+  const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
     backgroundColor: '#3f6e3a',
@@ -32,4 +32,6 @@ export async function createGame(parent: HTMLElement, network: GameNetwork): Pro
     },
     scene: [BootScene, WorldScene],
   });
+  if (import.meta.env.DEV) (window as unknown as { __game?: Phaser.Game }).__game = game;
+  return game;
 }

@@ -31,4 +31,9 @@ export interface GameNetwork {
   publishState(state: LocalPlayerState): void;
   sendEmote(type: EmoteType): void;
   subscribeRemotes(cb: (players: RemotePlayerState[]) => void): () => void;
+  /** Current server time (ms); drives the shared day/night cycle and weather. */
+  serverNow(): number;
+  /** Shared world state for one system, stored under worlds/{id}/state/{key}. */
+  subscribeWorldState(key: string, cb: (value: unknown) => void): () => void;
+  setWorldState(key: string, value: Record<string, unknown>): Promise<void>;
 }

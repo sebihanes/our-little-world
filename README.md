@@ -1,4 +1,4 @@
-# Our Little World 💗
+# Our Little World
 
 O lume cozy, în pixel art, pentru doi. Fiecare intră de pe dispozitivul lui, vă vedeți și vă plimbați
 împreună în timp real, iar lumea rămâne salvată între sesiuni.
@@ -18,12 +18,35 @@ GitHub Pages + GitHub Actions.
   pierderea conexiunii, serverul marchează jucătorul offline (`onDisconnect`).
 - **Reconectare automată**: banner „Reconnecting…”; la revenire se retrimite ultima poziție.
 - **Persistență**: fiecare reintră unde a rămas. Fiecare poate juca și singur.
-- Hartă inițială: căsuță, fântână, iaz cu ponton, grădină îngrădită (pregătită pentru farming), strat de flori
-  în formă de inimă, cireși, felinare, petale, fluturi. Coliziuni, cameră care urmărește jucătorul, y-sorting.
+- **Lume mare de explorat** (160×136 tile-uri în aer liber + interioare), cu bannere la intrarea în fiecare zonă:
+  Our Cottage (casa noastră, cu interior), Our Farm (ferma: hambar, culturi, sperietoare), The Rose Garden
+  (grădina romantică: fântână, arcadă de trandafiri, strat-inimă), Picnic Meadow (poiana de picnic), Whispering
+  Woods (pădurea fermecată: copac străvechi, cerc de ciuperci luminoase), Mirror Lake (lacul cu ponton de
+  pescuit), Silver Falls (cascada), Sunset Beach (plaja cu far și foc de tabără), Maple Village (satul cu
+  brutărie, florărie, magazin, cafenea și piață), Moonstone Cave (peștera cu cristale, interior separat) și
+  **Heart Island**, insula secretă.
+- **Insula secretă**: la capătul pontonului de pe plajă sunt două pietre-inimă. Când stați amândoi pe ele în
+  același timp, apare un pod de lumină. Deblocarea se salvează în `state/island` și rămâne pentru amândoi.
+- **Ciclu zi-noapte sincronizat** (o zi = 24 de minute reale), cu răsărit și apus colorate. **Vremea** (senin,
+  înnorat, ploaie, furtună cu fulgere) e calculată din ceasul serverului Firebase, deci e identică pe ambele
+  dispozitive fără nicio scriere în baza de date.
+- **Iluminare dinamică**: felinare, ferestre, foc, cristale, licurici și o lumină caldă în jurul jucătorului
+  noaptea; umbre naturale sub copaci și clădiri.
+- **Lume vie**: apă și iarbă animate (iarba se dă la o parte când treci prin ea), cascadă, fluturi ziua, licurici
+  noaptea, stoluri de păsări cu umbre, pescăruși pe plajă, frunze și petale purtate de vânt, spori în pădure,
+  pești care sar în lac, sclipiri pe apă (aurii la apus), fum din coșuri, umbrele norilor.
+- **Personaje animate fluid**: 6 cadre de mers pe fiecare direcție și respirație când stau pe loc.
+- **Cameră lină** cu „look-ahead”, zoom întreg (pixeli clari), **tranziții cu fade** pe ușile casei și peșterii,
+  coroanele copacilor devin transparente când treci prin spatele lor.
+- **Minimapă** (M sau click pentru hartă mare cu nume de zone), **ceas și vreme** în HUD, iar cardul
+  partenerului arată unde se află („is at Mirror Lake”).
 - **Controale**: WASD / săgeți, Shift = alergare, 1–4 = emote-uri. Pe telefon: joystick virtual (atingi
   oriunde în stânga-jos și tragi) și butoane pentru emote.
 
-Toată grafica este pixel art procedurală, generată în cod (`src/game/art`), deci nu există fișiere externe de asset-uri.
+Toată grafica este pixel art originală, procedurală, generată în cod (`src/game/art`): nu există fișiere externe
+de asset-uri și nicio licență terță. Terenul e „copt” în bucăți de 512×512 px: cele vizibile la pornire,
+restul în fundal, câteva milisecunde pe cadru, ca să nu sacadeze pe telefon. Pe telefoane, numărul de
+particule e redus automat.
 
 ---
 
@@ -148,11 +171,13 @@ src/
 ├── shared/                  # tipuri și paletele de aspect (comune UI + joc)
 ├── game/                    # Phaser; NU importă Firebase
 │   ├── network.ts           # interfața GameNetwork (singurul contact cu exteriorul)
-│   ├── scenes/              # BootScene (generează texturi), WorldScene
+│   ├── scenes/              # BootScene (texturi + terenul din jurul spawn-ului), WorldScene
 │   ├── entities/            # Character, LocalPlayer, RemotePlayer (interpolare)
-│   ├── world/               # hartă deterministă + catalog de obiecte (coliziuni, lumini)
-│   ├── systems/             # GameSystem + SystemManager; AmbientSystem ca exemplu
-│   ├── art/                 # pixel art procedural: personaje, teren, obiecte, efecte
+│   ├── world/               # hartă deterministă (seed fix): mapgen/ (overworld, interioare), regiuni,
+│   │                        #   catalog de obiecte (coliziuni, lumini, umbre), spawn.ts (poziții valide)
+│   ├── time/worldClock.ts   # ora și vremea, derivate din ceasul serverului
+│   ├── systems/             # Zone (uși, bannere), AnimatedTiles, Ambient, Lighting, Weather, Island
+│   ├── art/                 # pixel art procedural: personaje, natură, clădiri, interioare, teren, efecte
 │   └── input/               # tastatură + joystick virtual
 └── ui/                      # ecrane și HUD (React)
 ```
@@ -167,7 +192,8 @@ worlds/{worldId}/
   slots/partner { uid, token, joinedAt }        # poate fi revendicat o singură dată, cu tokenul corect
   players/{uid} { name, appearance, x, y, dir, moving, updatedAt, emote }
   presence/{uid} { connections/{id}: true, lastSeen }
-  state/{system}/...                            # rezervat pentru sistemele viitoare
+  state/island  { unlocked, by, updatedAt }     # Heart Island deblocată
+  state/{system}/...                            # sistemele viitoare (farming, crafting...)
 users/{uid}/worlds/{worldId} { name, joinedAt } # „Your worlds”
 ```
 
@@ -179,13 +205,24 @@ Fiecare funcționalitate devine un `GameSystem` (`src/game/systems/GameSystem.ts
 this.systems.add(new FarmingSystem());
 ```
 
-Un sistem primește `{ scene, map, network }`, își creează sprite-urile și input-ul și își sincronizează propria
-bucată de date sub `worlds/{worldId}/state/{systemId}` (calea `paths.state(...)`). Pași concreți pentru farming:
+Un sistem primește `{ scene, map, network, local, remotes, lights, env }` (`env` = ora, vremea, zona și regiunea
+curentă, zona vizibilă), își creează sprite-urile și input-ul și își sincronizează propria bucată de date sub
+`worlds/{worldId}/state/{systemId}` cu `network.subscribeWorldState(id, cb)` / `network.setWorldState(id, value)`.
+`IslandSystem` e exemplul complet. Pași concreți pentru farming:
 
-1. Extinde `GameNetwork` cu metode pentru starea sistemului (ex. `subscribeState` / `writeState`) și implementează-le în `WorldSession`.
+1. Folosește `subscribeWorldState('farming', ...)` / `setWorldState('farming', ...)` (deja implementate în `WorldSession`).
 2. Adaugă reguli de validare sub `worlds/$worldId/state/farming` (scrierea e deja restrânsă la membri).
 3. Desenează culturile în `src/game/art/` și înregistrează texturile în `textures.ts`.
-4. Grădina îngrădită de lângă casă (sol `Ground.Soil`) e deja pe hartă, pregătită pentru plantat.
+4. Ferma îngrădită (sol `Ground.Soil`, regiunea `Region.Farm`) e deja pe hartă, pregătită pentru plantat.
+
+**Zone și sincronizare:** interioarele (casa, peștera) stau în același spațiu de coordonate, în dreapta hărții
+exterioare, așa că zona unui jucător rezultă din poziția lui. Înregistrarea sincronizată a jucătorului nu are
+câmpuri noi, iar regulile publicate nu trebuie schimbate. Pozițiile salvate pe harta veche sunt validate la
+intrare (`world/spawn.ts`): dacă nu sunt pe un loc accesibil, jucătorul apare acasă.
+
+**Previzualizare grafică (doar în dezvoltare):** `npm run dev`, apoi `http://localhost:5173/?preview`, fără
+Firebase. Parametri: `x`, `y` (tile), `hour` (0–24), `rain` (0–1), `partner=1`, `island=1`. Exemplu:
+`/?preview&hour=21&x=137&y=72` arată satul seara. Ruta nu există în build-ul de producție.
 
 Obiectele statice noi (bancuri de lucru, țarcuri, clădiri) se adaugă în `world/objectCatalog.ts` (dimensiune,
 coliziune, lumină) plus o funcție de desen în `art/objectArt.ts`.

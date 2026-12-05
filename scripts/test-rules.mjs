@@ -214,6 +214,20 @@ await expectOk('leaving the world saves position and lastSeen', () =>
   ]),
 );
 
+console.log('\nShared world state (Heart Island)');
+await expectDenied('stranger cannot unlock Heart Island', () =>
+  update(ref(stranger.db, path('state/island')), { unlocked: true, by: stranger.uid, updatedAt: serverTimestamp() }),
+);
+await expectDenied('stranger cannot read the shared world state', () => get(ref(stranger.db, path('state/island'))));
+await expectOk('owner sees the island unlock made by the partner, in realtime', async () => {
+  const seen = waitFor(owner.db, path('state/island'), (v) => v?.unlocked === true && typeof v.updatedAt === 'number');
+  await update(ref(partner.db, path('state/island')), { unlocked: true, by: partner.uid, updatedAt: serverTimestamp() });
+  await seen;
+});
+await expectOk('players inside the cottage/cave (interior coordinates) can be saved', () =>
+  update(ref(owner.db, path(`players/${owner.uid}`)), { x: 2856, y: 266, dir: 'up', moving: false, updatedAt: serverTimestamp() }),
+);
+
 console.log('\nRealtime sync');
 await expectOk("owner receives partner's movement in realtime", async () => {
   const seen = waitFor(owner.db, path(`players/${partner.uid}`), (v) => v?.x === 500 && v?.moving === true);

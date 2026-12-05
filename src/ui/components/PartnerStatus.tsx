@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PartnerInfo } from '../../shared/types';
+import { usePartnerPlace } from './WorldHud';
 
 function useNow(intervalMs: number): number {
   const [now, setNow] = useState(() => Date.now());
@@ -29,6 +30,7 @@ interface Props {
 
 export function PartnerStatus({ worldName, partner, onInvite }: Props) {
   const now = useNow(30_000);
+  const place = usePartnerPlace();
 
   let status: JSX.Element;
   if (!partner) {
@@ -41,7 +43,9 @@ export function PartnerStatus({ worldName, partner, onInvite }: Props) {
     const name = partner.name ?? 'Your partner';
     const detail = partner.online
       ? partner.name
-        ? 'is here with you'
+        ? place
+          ? `is at ${place}`
+          : 'is here with you'
         : 'is creating their character'
       : partner.lastSeen
         ? `last seen ${timeAgo(partner.lastSeen, now)}`

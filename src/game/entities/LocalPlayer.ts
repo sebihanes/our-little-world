@@ -21,8 +21,24 @@ export class LocalPlayer {
     this.character.setFacing(spawn.dir, false);
   }
 
+  /** While frozen (door transitions) input is ignored. */
+  frozen = false;
+
+  get velocity(): { x: number; y: number } {
+    const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+    return { x: body.velocity.x, y: body.velocity.y };
+  }
+
+  teleport(x: number, y: number, dir: Direction): void {
+    const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+    body.reset(x, y);
+    this.character.setFacing(dir, false);
+    this.character.syncAttachments();
+  }
+
   update(input: MoveInput): void {
     const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+    if (this.frozen) input = { x: 0, y: 0, run: false };
     const len = Math.hypot(input.x, input.y);
     const moving = len > 0.01;
     const speed = input.run ? PLAYER.runSpeed : PLAYER.walkSpeed;

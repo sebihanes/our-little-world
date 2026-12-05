@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { Appearance, Direction, EmoteType } from '../../shared/types';
 import { FEET_Y, FRAME_H, frameName } from '../art/characterArt';
-import { ensureCharacterTexture, TEX, walkAnimKey } from '../art/textures';
+import { ensureCharacterTexture, idleAnimKey, TEX, walkAnimKey } from '../art/textures';
 import { SYNC } from '../config';
 import { DEPTH } from '../depth';
 
@@ -31,6 +31,7 @@ export class Character {
     this.textureKey = ensureCharacterTexture(scene, appearance);
     sprite.setTexture(this.textureKey, frameName('down', 0));
     sprite.setOrigin(0.5, FEET_Y / FRAME_H);
+    sprite.anims.play(idleAnimKey(this.textureKey, 'down'));
     this.shadow = scene.add.image(sprite.x, sprite.y, TEX.shadowSmall).setDepth(DEPTH.groundDecal);
     this.label = scene.add
       .text(sprite.x, sprite.y, name, {
@@ -76,7 +77,7 @@ export class Character {
     this.dir = dir;
     this.moving = moving;
     if (changed) this.applyAnimation();
-    if (moving) this.sprite.anims.timeScale = Phaser.Math.Clamp(speedScale, 0.6, 1.6);
+    this.sprite.anims.timeScale = moving ? Phaser.Math.Clamp(speedScale, 0.6, 1.7) : 1;
   }
 
   showEmote(type: EmoteType): void {
@@ -122,11 +123,7 @@ export class Character {
   }
 
   private applyAnimation(force = false): void {
-    if (this.moving) {
-      this.sprite.anims.play(walkAnimKey(this.textureKey, this.dir), !force);
-    } else {
-      this.sprite.anims.stop();
-      this.sprite.setFrame(frameName(this.dir, 0));
-    }
+    const key = this.moving ? walkAnimKey(this.textureKey, this.dir) : idleAnimKey(this.textureKey, this.dir);
+    this.sprite.anims.play(key, !force);
   }
 }

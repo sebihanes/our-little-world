@@ -28,6 +28,10 @@ export class RemotePlayer {
     return this.target.uid;
   }
 
+  get state(): RemotePlayerState {
+    return this.target;
+  }
+
   apply(state: RemotePlayerState): void {
     const wasOnline = this.target.online;
     this.target = state;
@@ -50,7 +54,12 @@ export class RemotePlayer {
     const dy = this.target.y - sprite.y;
     const dist = Math.hypot(dx, dy);
     if (dist > SYNC.snapDistance) {
+      // A long jump (door, zone change): reappear softly at the new spot.
       sprite.setPosition(this.target.x, this.target.y);
+      if (this.target.online) {
+        this.visibleAlpha = 0;
+        this.character.setVisibleAlpha(0);
+      }
     } else if (dist > 0.05) {
       const k = 1 - Math.exp(-SYNC.remoteLerp * dt);
       sprite.setPosition(sprite.x + dx * k, sprite.y + dy * k);

@@ -7,6 +7,7 @@ import { EmoteBar } from '../components/EmoteBar';
 import { InviteDialog } from '../components/InviteDialog';
 import { PartnerStatus } from '../components/PartnerStatus';
 import { VirtualJoystick } from '../components/VirtualJoystick';
+import { ClockWidget, HintToast, Minimap, RegionBanner } from '../components/WorldHud';
 
 interface Props {
   uid: string;
@@ -56,6 +57,13 @@ export function GameScreen({ uid, worldId, worldName, player, onLeave, onEditCha
           </button>
         </div>
       </div>
+
+      <div className="hud hud--side">
+        <ClockWidget />
+        <Minimap />
+      </div>
+      <RegionBanner />
+      <HintToast />
 
       <ConnectionBanner connected={connected} />
       <EmoteBar />
