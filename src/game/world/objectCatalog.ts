@@ -103,6 +103,16 @@ export const OBJECT_TYPES = [
   'oreCopper',
   'oreIron',
   'oreGold',
+  // start-from-scratch world
+  'cabin',
+  'coop',
+  'greenhouse',
+  'pond',
+  'woodPath',
+  'stonePath',
+  'weed',
+  'rockfall',
+  'woodWall',
 ] as const;
 
 export type ObjectType = (typeof OBJECT_TYPES)[number];
@@ -327,6 +337,18 @@ export const OBJECTS: Record<ObjectType, ObjectDef> = {
   oreCopper: small(18, 16, 14, 6),
   oreIron: small(18, 16, 14, 6),
   oreGold: small(18, 16, 14, 6, { lights: [{ dx: 0, dy: -6, radius: 18, color: 0xffd86a, intensity: 0.35 }] }),
+  cabin: building(64, 64, 52, 26, [
+    { dx: -16, dy: -16, radius: 26, color: WARM, intensity: 0.7 },
+    { dx: 16, dy: -16, radius: 26, color: WARM, intensity: 0.7 },
+  ]),
+  coop: building(56, 48, 48, 22, [{ dx: 0, dy: -12, radius: 18, color: WARM, intensity: 0.4 }]),
+  greenhouse: building(72, 64, 62, 30, [{ dx: 0, dy: -20, radius: 34, color: 0xd8fff0, intensity: 0.4 }]),
+  pond: { width: 52, height: 36, colliders: [{ w: 46, h: 26, lift: 3 }] },
+  woodPath: deco(16, 16, { decal: true, outline: false }),
+  stonePath: deco(16, 16, { decal: true, outline: false }),
+  weed: deco(14, 12),
+  rockfall: { width: 32, height: 40, colliders: [{ w: 32, h: 14 }] },
+  woodWall: { width: 16, height: 36, colliders: [{ w: 16, h: 16 }], outline: false },
 };
 
 export interface PlacedObject {

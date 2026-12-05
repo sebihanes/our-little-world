@@ -1,4 +1,8 @@
 import { CROP_BY_ID, CROPS, type CropDef } from '../economy/catalog';
+import { BUILDABLE_BY_ID } from '../economy/content';
+import { OBJECTS } from '../world/objectCatalog';
+import { drawObject } from './objectArt';
+import { drawProgressIcon, drawRodIcon, iconFromObject } from './progressArt';
 import { px } from './paint';
 import { disc, ellipse, hash2, makeCanvas, mix, outline, rect, type Ctx } from './pixel';
 
@@ -629,10 +633,16 @@ const iconCache = new Map<string, HTMLCanvasElement>();
 export function drawItemIcon(id: string): HTMLCanvasElement {
   const cached = iconCache.get(id);
   if (cached) return cached;
+  if (!MATERIAL_ICONS[id] && BUILDABLE_BY_ID[id]) {
+    const obj = BUILDABLE_BY_ID[id].obj;
+    const icon = iconFromObject(drawObject(obj), OBJECTS[obj].width);
+    iconCache.set(id, icon);
+    return icon;
+  }
   const [canvas, ctx] = makeCanvas(16, 16);
   if (id.startsWith('seed_')) seedPacket(ctx, CROP_BY_ID[id.slice(5)]);
   else if (CROP_BY_ID[id]) produceIcon(ctx, CROP_BY_ID[id]);
-  else MATERIAL_ICONS[id]?.(ctx);
+  else if (!drawProgressIcon(ctx, id)) MATERIAL_ICONS[id]?.(ctx);
   outline(ctx, 0, 0, 16, 16, OUT);
   iconCache.set(id, canvas);
   return canvas;
@@ -652,6 +662,11 @@ export function drawToolIcon(tool: string, level: number): HTMLCanvasElement {
   const key = `tool-${tool}-${level}`;
   const cached = iconCache.get(key);
   if (cached) return cached;
+  if (tool === 'rod') {
+    const rod = drawRodIcon();
+    iconCache.set(key, rod);
+    return rod;
+  }
   const [canvas, ctx] = makeCanvas(16, 16);
   const [md, mm, ml] = METAL[Math.max(1, Math.min(4, level))];
   const handle = (x0: number, y0: number, len: number) => {

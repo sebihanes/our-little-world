@@ -1,7 +1,7 @@
 import { CHUNK_TILES, TILE } from '../config';
 import { Biome, Ground, isWaterGround, type BiomeKind } from '../world/ground';
-import { OBJECTS } from '../world/objectCatalog';
-import { HEART_BEDS, heartValue } from '../world/mapgen/overworld';
+import { OBJECTS, type PlacedObject } from '../world/objectCatalog';
+import { HEART_BEDS, heartValue, OUR_LAND } from '../world/mapgen/overworld';
 import { Region, REGIONS, type RegionId } from '../world/regions';
 import type { WorldMap } from '../world/worldMap';
 import { bayer } from './paint';
@@ -177,7 +177,7 @@ export function createGroundBaker(map: WorldMap): GroundBaker {
   const shadowsByChunk = new Map<number, ShadowShape[]>();
   for (const o of map.objects) {
     const s = OBJECTS[o.type].shadow;
-    if (!s) continue;
+    if (!s || isDynamicObject(map, o)) continue;
     const flip = o.flip ? -1 : 1;
     let shape: ShadowShape;
     if (s.kind === 'ellipse') {
@@ -686,4 +686,15 @@ export function createGroundBaker(map: WorldMap): GroundBaker {
       }
     },
   };
+}
+
+/**
+ * In new ("wild") worlds the couple clears their land and extends their house, so those
+ * objects can disappear: their shadows are drawn at runtime instead of baked into the ground.
+ */
+export function isDynamicObject(map: WorldMap, o: PlacedObject): boolean {
+  if (map.variant !== 'wild') return false;
+  if (o.type === 'cottage' || o.type === 'cabin' || o.type === 'rockfall') return true;
+  const region = map.region[Math.floor((o.y - 4) / TILE) * map.width + Math.floor(o.x / TILE)];
+  return OUR_LAND.has(region);
 }

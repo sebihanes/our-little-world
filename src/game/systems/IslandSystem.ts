@@ -30,6 +30,8 @@ export class IslandSystem implements GameSystem {
   constructor(
     private readonly obstacles: Phaser.Physics.Arcade.StaticGroup,
     private readonly addBlocker: (x: number, y: number, w: number, h: number, group?: Phaser.Physics.Arcade.StaticGroup) => Phaser.GameObjects.Zone,
+    /** Returns why the stones can't wake yet (new worlds need a high world level), or null. */
+    private readonly gate: () => string | null = () => null,
   ) {}
 
   create(ctx: WorldContext): void {
@@ -95,6 +97,14 @@ export class IslandSystem implements GameSystem {
       this.sparks.emitParticleAt(s.x + (Math.random() - 0.5) * 14, s.y - 6);
     }
 
+    const closed = mine >= 0 ? this.gate() : null;
+    if (closed) {
+      if (time - this.hintAt > 9000) {
+        this.hintAt = time;
+        gameEvents.emit(GameEvent.Hint, closed);
+      }
+      return;
+    }
     if (mine >= 0 && partner >= 0 && mine !== partner && !this.writing) {
       this.writing = true;
       void this.ctx.network

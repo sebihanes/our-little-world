@@ -7,6 +7,8 @@
  * harvest.
  */
 
+import { BUILDABLES, FISH, type Skill } from './content';
+
 export type CropKind = 'veg' | 'fruit' | 'flower' | 'grain';
 
 /** How the plant and its produce are drawn. */
@@ -32,6 +34,10 @@ export interface CropDef {
   produceLight: string;
   /** Raw produce that can be eaten restores this much energy. */
   energy?: number;
+  /** World level needed to buy and plant it (also enforced by the database rules). */
+  level?: number;
+  /** Only grows near a greenhouse. */
+  greenhouse?: boolean;
 }
 
 const crop = (c: CropDef): CropDef => c;
@@ -69,11 +75,36 @@ export const CROPS: CropDef[] = [
   crop({ id: 'wheat', name: 'Wheat', kind: 'grain', shape: 'grain', seedPrice: 10, sellPrice: 25, growMin: 5, yield: [1, 2], leaf: '#9cc45a', leafDark: '#6a9a3a', produce: '#e8c65a', produceDark: '#b08a2a', produceLight: '#fff0a6' }),
 ];
 
+CROPS.push(
+  crop({ id: 'starfruit', name: 'Starfruit', kind: 'fruit', shape: 'vine', seedPrice: 220, sellPrice: 140, growMin: 26, regrowMin: 8, yield: [2, 3], leaf: '#5aa84a', leafDark: '#2f6a32', produce: '#ffe14a', produceDark: '#c49a10', produceLight: '#fff7b0', energy: 20, greenhouse: true }),
+  crop({ id: 'moonmelon', name: 'Moon Melon', kind: 'fruit', shape: 'big', seedPrice: 400, sellPrice: 1400, growMin: 40, yield: [1, 1], leaf: '#5a8ec0', leafDark: '#2f5a8a', produce: '#c8b4ff', produceDark: '#7a5ac0', produceLight: '#f0e8ff', energy: 50, greenhouse: true }),
+);
+
+/** World level at which each crop's seeds can be bought and planted. Mirrored in database.rules.json. */
+export const CROP_LEVELS: Record<string, number> = {
+  turnip: 1, carrot: 1, potato: 1,
+  radish: 2, tulip: 2,
+  lettuce: 3, strawberry: 3, daisy: 3,
+  wheat: 4, beet: 4,
+  poppy: 5, tomato: 5,
+  pepper: 6, eggplant: 6,
+  blueberry: 7, corn: 7, lavender: 7,
+  cauliflower: 8, sunflower: 8,
+  pumpkin: 10, grape: 10,
+  melon: 12, cranberry: 12, rose: 12,
+  pineapple: 15, watermelon: 15,
+  starfruit: 18, moonmelon: 22,
+};
+for (const c of CROPS) {
+  c.level = CROP_LEVELS[c.id] ?? 1;
+  if (c.id === 'pineapple' || c.id === 'watermelon') c.greenhouse = true;
+}
+
 export const CROP_BY_ID: Record<string, CropDef> = Object.fromEntries(CROPS.map((c) => [c.id, c]));
 
 // ------------------------------------------------------------------ items
 
-export type ItemKind = 'produce' | 'seed' | 'material' | 'food' | 'crafted' | 'placeable';
+export type ItemKind = 'produce' | 'seed' | 'material' | 'food' | 'crafted' | 'placeable' | 'fish' | 'animal';
 
 export interface ItemDef {
   id: string;
@@ -124,7 +155,31 @@ items.push(
   { id: 'pie', name: 'Pumpkin Pie', kind: 'food', sell: 520, energy: 80, description: 'Tastes like autumn. Restores 80 energy.' },
   { id: 'bouquet', name: 'Bouquet', kind: 'crafted', sell: 520, description: 'Three flowers, one heart. Sells beautifully.' },
   { id: 'necklace', name: 'Crystal Necklace', kind: 'crafted', sell: 300, description: 'A little gift that sparkles.' },
+  // gathered in the wild
+  { id: 'fiber', name: 'Fiber', kind: 'material', sell: 1, description: 'Pulled from weeds. Good for rope and crafts.' },
+  { id: 'wildberry', name: 'Wild Berries', kind: 'food', sell: 12, energy: 6, description: 'Picked from wild berry bushes. Restores 6 energy.' },
+  { id: 'mushroom', name: 'Forest Mushroom', kind: 'food', sell: 20, energy: 8, description: 'Found in the woods. Restores 8 energy.' },
+  { id: 'apple', name: 'Apple', kind: 'food', sell: 20, energy: 10, description: 'Crisp and sweet. Restores 10 energy.' },
+  // animal products
+  { id: 'egg', name: 'Egg', kind: 'animal', sell: 40, description: 'Laid by your chickens.' },
+  { id: 'milk', name: 'Milk', kind: 'animal', sell: 90, description: 'Fresh from your cows.' },
+  { id: 'wool', name: 'Alpaca Wool', kind: 'animal', sell: 300, description: 'Unbelievably soft.' },
+  // cooking
+  { id: 'berrymix', name: 'Berry Mix', kind: 'food', sell: 60, energy: 30, description: 'A handful of the forest. Restores 30 energy.' },
+  { id: 'grilledfish', name: 'Grilled Fish', kind: 'food', sell: 90, energy: 45, description: 'Smoky and simple. Restores 45 energy.' },
+  { id: 'fishstew', name: 'Fish Stew', kind: 'food', sell: 200, energy: 60, description: 'Warms you right up. Restores 60 energy.' },
+  { id: 'omelette', name: 'Omelette', kind: 'food', sell: 120, energy: 40, description: 'Fluffy. Restores 40 energy.' },
+  { id: 'cheese', name: 'Cheese', kind: 'food', sell: 260, energy: 30, description: 'Aged with love. Restores 30 energy.' },
+  { id: 'cake', name: 'Strawberry Cake', kind: 'food', sell: 600, energy: 100, description: 'For special days. Restores 100 energy.' },
 );
+
+for (const f of FISH) {
+  items.push({ id: f.id, name: f.name, kind: 'fish', sell: f.sell, description: `Caught in the ${f.water.join(' / ')}.` });
+}
+for (const d of BUILDABLES) {
+  if (items.some((i) => i.id === d.id)) continue;
+  items.push({ id: d.id, name: d.name, kind: 'placeable', sell: d.sell ?? 0, description: d.description });
+}
 
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(items.map((i) => [i.id, i]));
 export const ITEM_IDS = items.map((i) => i.id);
@@ -135,9 +190,12 @@ export function itemName(id: string): string {
 
 // ------------------------------------------------------------------ tools
 
-export type ToolId = 'hoe' | 'can' | 'axe' | 'pick';
+export type ToolId = 'hoe' | 'can' | 'axe' | 'pick' | 'rod';
+/** The four upgradeable tools; the fishing rod is bought separately. */
 export const TOOLS: ToolId[] = ['hoe', 'can', 'axe', 'pick'];
-export const TOOL_NAMES: Record<ToolId, string> = { hoe: 'Hoe', can: 'Watering Can', axe: 'Axe', pick: 'Pickaxe' };
+export const TOOL_NAMES: Record<ToolId, string> = { hoe: 'Hoe', can: 'Watering Can', axe: 'Axe', pick: 'Pickaxe', rod: 'Fishing Rod' };
+/** The fishing rod: world level and price at the General Store. */
+export const ROD = { level: 2, coins: 150 };
 export const TOOL_LEVEL_NAMES = ['', 'Basic', 'Copper', 'Iron', 'Gold'];
 export const MAX_TOOL_LEVEL = 4;
 
@@ -156,6 +214,7 @@ export const TOOL_ENERGY: Record<ToolId, number[]> = {
   can: [0, 1, 1, 1, 1],
   axe: [0, 3, 3, 2, 2],
   pick: [0, 3, 3, 2, 2],
+  rod: [0, 2, 2, 2, 2],
 };
 
 /** Offsets (in tiles, for a player facing down) affected by the hoe / can at each level. */
@@ -170,10 +229,18 @@ export function toolArea(level: number): Array<[number, number]> {
 
 // ------------------------------------------------------------------ resource nodes
 
-export type NodeKind = 'tree' | 'rock' | 'copper' | 'iron' | 'gold' | 'crystal';
+export type NodeKind = 'tree' | 'rock' | 'copper' | 'iron' | 'gold' | 'crystal' | 'weed' | 'berry' | 'mushroom' | 'apple';
 
 export interface NodeDef {
-  tool: 'axe' | 'pick';
+  /** 'any' = whatever is in hand (weeds, foraging). */
+  tool: 'axe' | 'pick' | 'any';
+  /** Foraged with the interact key instead of being destroyed. */
+  forage?: boolean;
+  /** Skill that earns the XP. */
+  skill: Skill;
+  xp: number;
+  /** World level needed (deep cave veins). */
+  worldLevel?: number;
   /** Minimum tool level. */
   minLevel: number;
   /** Hits needed with a basic tool; each upgrade removes one (min 1). */
@@ -183,60 +250,154 @@ export interface NodeDef {
 }
 
 export const NODES: Record<NodeKind, NodeDef> = {
-  tree: { tool: 'axe', minLevel: 1, hits: 4, respawnMin: 60, drops: [{ item: 'wood', min: 3, max: 5 }] },
-  rock: { tool: 'pick', minLevel: 1, hits: 3, respawnMin: 30, drops: [{ item: 'stone', min: 2, max: 3 }, { item: 'copper', min: 1, max: 1, chance: 0.12 }] },
-  copper: { tool: 'pick', minLevel: 1, hits: 4, respawnMin: 40, drops: [{ item: 'copper', min: 1, max: 3 }, { item: 'stone', min: 1, max: 1 }] },
-  iron: { tool: 'pick', minLevel: 2, hits: 5, respawnMin: 45, drops: [{ item: 'iron', min: 1, max: 2 }, { item: 'stone', min: 1, max: 1 }] },
-  gold: { tool: 'pick', minLevel: 3, hits: 6, respawnMin: 60, drops: [{ item: 'gold', min: 1, max: 2 }] },
-  crystal: { tool: 'pick', minLevel: 1, hits: 3, respawnMin: 50, drops: [{ item: 'crystal', min: 1, max: 1 }] },
+  tree: { tool: 'axe', skill: 'exploring', xp: 4, minLevel: 1, hits: 4, respawnMin: 60, drops: [{ item: 'wood', min: 3, max: 5 }] },
+  rock: { tool: 'pick', skill: 'mining', xp: 3, minLevel: 1, hits: 3, respawnMin: 30, drops: [{ item: 'stone', min: 2, max: 3 }, { item: 'copper', min: 1, max: 1, chance: 0.12 }] },
+  copper: { tool: 'pick', skill: 'mining', xp: 6, minLevel: 1, hits: 4, respawnMin: 40, drops: [{ item: 'copper', min: 1, max: 3 }, { item: 'stone', min: 1, max: 1 }] },
+  iron: { tool: 'pick', skill: 'mining', xp: 10, minLevel: 2, worldLevel: 6, hits: 5, respawnMin: 45, drops: [{ item: 'iron', min: 1, max: 2 }, { item: 'stone', min: 1, max: 1 }] },
+  gold: { tool: 'pick', skill: 'mining', xp: 16, minLevel: 3, worldLevel: 20, hits: 6, respawnMin: 60, drops: [{ item: 'gold', min: 1, max: 2 }] },
+  crystal: { tool: 'pick', skill: 'mining', xp: 12, minLevel: 1, worldLevel: 12, hits: 3, respawnMin: 50, drops: [{ item: 'crystal', min: 1, max: 1 }] },
+  weed: { tool: 'any', skill: 'farming', xp: 1, minLevel: 1, hits: 1, respawnMin: 0, drops: [{ item: 'fiber', min: 1, max: 2 }, { item: 'seed_turnip', min: 1, max: 1, chance: 0.08 }] },
+  berry: { tool: 'any', forage: true, skill: 'exploring', xp: 3, minLevel: 1, hits: 1, respawnMin: 30, drops: [{ item: 'wildberry', min: 2, max: 4 }] },
+  mushroom: { tool: 'any', forage: true, skill: 'exploring', xp: 4, minLevel: 1, hits: 1, respawnMin: 45, drops: [{ item: 'mushroom', min: 1, max: 1 }] },
+  apple: { tool: 'any', forage: true, skill: 'exploring', xp: 3, minLevel: 1, hits: 1, respawnMin: 60, drops: [{ item: 'apple', min: 1, max: 3 }] },
 };
 
 // ------------------------------------------------------------------ crafting
+
+export type RecipeCategory = 'basics' | 'cooking' | 'farm' | 'furniture' | 'decor' | 'buildings' | 'gifts';
 
 export interface Recipe {
   id: string;
   makes: string;
   count: number;
   needs: Record<string, number>;
+  /** Coins also needed (buildings). */
+  coins?: number;
+  /** World level that unlocks this blueprint. */
+  level: number;
+  /** A tutorial objective that must be finished first. */
+  quest?: string;
+  skill: 'crafting' | 'cooking';
+  cat: RecipeCategory;
+  xp: number;
 }
 
+const r = (id: string, level: number, cat: RecipeCategory, needs: Record<string, number>, extra: Partial<Recipe> = {}): Recipe => ({
+  id,
+  makes: id,
+  count: 1,
+  needs,
+  level,
+  cat,
+  skill: cat === 'cooking' ? 'cooking' : 'crafting',
+  xp: Math.max(3, Math.min(250, Math.round(level * 3 + Object.values(needs).reduce((a, b) => a + b, 0) / 2 + (extra.coins ?? 0) / 200))),
+  ...extra,
+});
+
 export const RECIPES: Recipe[] = [
-  { id: 'fertilizer', makes: 'fertilizer', count: 2, needs: { wood: 1, stone: 2 } },
-  { id: 'sprinkler', makes: 'sprinkler', count: 1, needs: { copper: 2, iron: 1, stone: 4 } },
-  { id: 'salad', makes: 'salad', count: 1, needs: { lettuce: 1, tomato: 1, carrot: 1 } },
-  { id: 'jam', makes: 'jam', count: 1, needs: { strawberry: 2, blueberry: 2 } },
-  { id: 'pie', makes: 'pie', count: 1, needs: { pumpkin: 1, wheat: 3 } },
-  { id: 'bouquet', makes: 'bouquet', count: 1, needs: { tulip: 1, rose: 1, sunflower: 1 } },
-  { id: 'necklace', makes: 'necklace', count: 1, needs: { crystal: 2, gold: 1 } },
+  // basics & farm
+  r('chest', 1, 'basics', { wood: 10 }),
+  r('shippingBin', 1, 'basics', { wood: 20, fiber: 4 }),
+  r('fence', 1, 'farm', { wood: 3, fiber: 1 }, { count: 4 }),
+  r('woodPath', 1, 'farm', { wood: 2 }, { count: 4 }),
+  r('stonePath', 2, 'farm', { stone: 3 }, { count: 4 }),
+  r('fertilizer', 2, 'farm', { wood: 1, stone: 2, fiber: 2 }, { count: 2 }),
+  r('campfire', 2, 'decor', { wood: 10, stone: 6 }),
+  r('scarecrow', 4, 'farm', { wood: 6, fiber: 6, wheat: 2 }),
+  r('hayBale', 4, 'farm', { wheat: 8, fiber: 4 }),
+  r('sprinkler', 6, 'farm', { copper: 2, iron: 1, stone: 4 }),
+  r('trough', 8, 'farm', { wood: 15, stone: 5 }),
+  // furniture
+  r('table', 3, 'furniture', { wood: 12 }),
+  r('chair', 3, 'furniture', { wood: 5 }),
+  r('plantPot', 3, 'furniture', { stone: 4, fiber: 2 }),
+  r('crate', 3, 'furniture', { wood: 6 }),
+  r('barrel', 3, 'furniture', { wood: 8 }),
+  r('bench', 3, 'furniture', { wood: 15 }),
+  r('nightstand', 6, 'furniture', { wood: 10, copper: 1 }),
+  r('dresser', 6, 'furniture', { wood: 25 }),
+  r('bookshelf', 10, 'furniture', { wood: 30 }),
+  r('sofa', 10, 'furniture', { wood: 30, fiber: 20 }),
+  r('kitchen', 10, 'furniture', { wood: 20, stone: 30, copper: 10 }),
+  r('fireplace', 30, 'furniture', { stone: 60, iron: 10 }, { coins: 2000 }),
+  r('rugHeart', 30, 'furniture', { wool: 6, fiber: 20 }),
+  r('floorLamp', 30, 'furniture', { iron: 4, crystal: 2 }, { coins: 800 }),
+  // decorations
+  r('lantern', 4, 'decor', { wood: 2, copper: 1 }),
+  r('lamp', 4, 'decor', { wood: 4, copper: 2 }),
+  r('mailbox', 4, 'decor', { wood: 6, copper: 1 }),
+  r('lavenderPatch', 7, 'decor', { lavender: 3 }),
+  r('sunflowerPatch', 8, 'decor', { sunflower: 2 }),
+  r('hedge', 12, 'decor', { wood: 2, fiber: 6 }, { count: 2 }),
+  r('roseBushDeco', 12, 'decor', { rose: 3 }),
+  r('marketStall', 20, 'decor', { wood: 40, copper: 10, fiber: 20 }),
+  r('roseArch', 50, 'decor', { rose: 20, wood: 40 }, { coins: 8000 }),
+  r('fountain', 50, 'decor', { stone: 200, gold: 20, crystal: 10 }, { coins: 20000 }),
+  r('magicSapling', 50, 'decor', { crystal: 20, wildberry: 30 }, { coins: 15000 }),
+  r('moonShrine', 100, 'decor', { crystal: 80, gold: 40 }, { coins: 80000 }),
+  r('ancientSapling', 100, 'decor', { crystal: 50, gold: 50, wood: 500 }, { coins: 100000 }),
+  // buildings
+  r('coop', 5, 'buildings', { wood: 80, stone: 40, fiber: 10 }, { coins: 600, quest: 'chest' }),
+  r('well', 6, 'buildings', { stone: 40, wood: 20 }, { coins: 300 }),
+  r('barn', 8, 'buildings', { wood: 200, stone: 120, copper: 20 }, { coins: 2000, quest: 'animal' }),
+  r('pond', 12, 'buildings', { stone: 50, fiber: 20 }, { coins: 800 }),
+  r('greenhouse', 15, 'buildings', { wood: 150, stone: 100, iron: 15, crystal: 5 }, { coins: 5000, quest: 'together' }),
+  // cooking
+  r('berrymix', 2, 'cooking', { wildberry: 4 }),
+  r('grilledfish', 2, 'cooking', { perch: 1, wood: 1 }),
+  r('fishstew', 4, 'cooking', { carp: 1, potato: 1, carrot: 1 }),
+  r('omelette', 5, 'cooking', { egg: 2 }),
+  r('salad', 6, 'cooking', { lettuce: 1, tomato: 1, carrot: 1 }),
+  r('jam', 7, 'cooking', { strawberry: 2, blueberry: 2 }),
+  r('cheese', 8, 'cooking', { milk: 2 }),
+  r('pie', 10, 'cooking', { pumpkin: 1, wheat: 3 }),
+  r('cake', 10, 'cooking', { egg: 1, milk: 1, wheat: 2, strawberry: 1 }),
+  // gifts
+  r('bouquet', 12, 'gifts', { tulip: 1, rose: 1, sunflower: 1 }),
+  r('necklace', 20, 'gifts', { crystal: 2, gold: 1 }),
 ];
 
 // ------------------------------------------------------------------ shops
 
 export type ShopId = 'general' | 'flowers';
 
-export const SHOPS: Record<ShopId, { name: string; seeds: string[]; buys: boolean; upgrades: boolean }> = {
+export interface ShopDef {
+  name: string;
+  seeds: string[];
+  /** Saplings sold here (placeable trees). */
+  saplings: string[];
+  upgrades: boolean;
+  animals: boolean;
+}
+
+export const SHOPS: Record<ShopId, ShopDef> = {
   general: {
     name: 'Maple General Store',
     seeds: CROPS.filter((c) => c.kind !== 'flower').map((c) => c.id),
-    buys: true,
+    saplings: [],
     upgrades: true,
+    animals: true,
   },
   flowers: {
     name: 'Petal & Stem',
     seeds: CROPS.filter((c) => c.kind === 'flower').map((c) => c.id),
-    buys: true,
+    saplings: ['sapling_oak', 'sapling_birch', 'sapling_apple', 'sapling_cherry', 'sapling_maple', 'sapling_willow'],
     upgrades: false,
+    animals: false,
   },
 };
 
 // ------------------------------------------------------------------ balance constants
 
-export const START_COINS = 500;
-export const STARTER_ITEMS: Record<string, number> = {
-  [seedId('turnip')]: 10,
-  [seedId('carrot')]: 5,
-  [seedId('tulip')]: 5,
-  [seedId('strawberry')]: 3,
+/** Worlds created before the "start from scratch" update keep their original start. */
+export const CLASSIC_START = {
+  coins: 500,
+  items: { [seedId('turnip')]: 10, [seedId('carrot')]: 5, [seedId('tulip')]: 5, [seedId('strawberry')]: 3 } as Record<string, number>,
+};
+/** New worlds: almost nothing, everything else is earned. */
+export const WILD_START = {
+  coins: 100,
+  items: { [seedId('carrot')]: 5, [seedId('potato')]: 5 } as Record<string, number>,
 };
 export const MAX_ENERGY = 100;
 /** Energy regenerates by 1 every this many ms (also while offline). */
@@ -248,5 +409,9 @@ export const WATER_MS = 24 * 60 * 1000;
 export const MAX_WALLET_STEP = 40000;
 export const FERTILIZER_BONUS = 1.3;
 
-export const CHESTS = { home: 'Home Chest', farm: 'Farm Chest' } as const;
-export type ChestId = keyof typeof CHESTS;
+export const CHESTS: Record<string, string> = { home: 'Home Chest', farm: 'Farm Chest' };
+/** 'home' / 'farm' (the classic map's chests) or the id of a chest the couple built. */
+export type ChestId = string;
+export function chestName(id: ChestId): string {
+  return CHESTS[id] ?? 'Chest';
+}

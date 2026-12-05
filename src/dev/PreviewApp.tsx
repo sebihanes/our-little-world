@@ -5,7 +5,7 @@ import { EmoteBar } from '../ui/components/EmoteBar';
 import { PhaserGame } from '../game/PhaserGame';
 import type { GameNetwork, LocalPlayerState, RemotePlayerState } from '../game/network';
 import { setClockOverride } from '../game/time/worldClock';
-import { getWorldMap } from '../game/world/worldMap';
+import { getWorldMap, setWorldVariant } from '../game/world/worldMap';
 import { DEFAULT_APPEARANCE } from '../shared/appearance';
 import { ClockWidget, HintToast, Minimap, RegionBanner } from '../ui/components/WorldHud';
 import { VirtualJoystick } from '../ui/components/VirtualJoystick';
@@ -37,6 +37,10 @@ class FakeNetwork implements GameNetwork {
       moving: false,
     };
     if (params.get('island') === '1') this.write('island', { unlocked: true, updatedAt: 0 });
+    if (params.get('wild') === '1') this.write('world', { start: 'wild', house: params.get('house') === '2' ? 2 : 1 });
+    // ?level=N starts the preview world at that level
+    const level = Number(params.get('level') ?? 0);
+    if (level > 1) this.write('progress/world', { xp: 30 * (level - 1) ** 2 + 70 * (level - 1) });
   }
 
   publishState(): void {}
@@ -120,9 +124,11 @@ export function PreviewApp() {
     const hour = params.get('hour');
     const rain = params.get('rain');
     setClockOverride(hour || rain ? { hour: hour ? Number(hour) : undefined, rain: rain ? Number(rain) : undefined } : null);
+    // ?wild=1 previews a freshly created (start-from-scratch) world
+    setWorldVariant(params.get('wild') === '1' ? 'wild' : 'classic');
     return new FakeNetwork(params);
   }, [params]);
-  const economy = useMemo(() => new Economy(network), [network]);
+  const economy = useMemo(() => new Economy(network, params.get('wild') === '1' ? 'wild' : 'classic'), [network, params]);
   useEffect(() => {
     void economy.start().then(() => {
       // a richer bag for checking the art: ?rich=1

@@ -1,5 +1,7 @@
+import type { WorldVariant } from '../game/world/worldMap';
 import {
   onDisconnect,
+  get,
   onValue,
   push,
   ref,
@@ -94,6 +96,17 @@ export class WorldSession implements GameNetwork {
 
   serverNow(): number {
     return Date.now() + this.serverOffset;
+  }
+
+  /** Which map this world uses: 'wild' (created after the start-from-scratch update) or 'classic'. */
+  async loadVariant(): Promise<WorldVariant> {
+    try {
+      const snap = await get(ref(this.db, paths.state(this.worldId, 'world/start')));
+      return snap.val() === 'wild' ? 'wild' : 'classic';
+    } catch (e) {
+      console.warn('[session] could not read the world type', e);
+      return 'classic';
+    }
   }
 
   subscribeWorldState(key: string, cb: Listener<unknown>): () => void {

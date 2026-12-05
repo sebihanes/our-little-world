@@ -18,6 +18,9 @@ import { LightRegistry } from '../systems/LightRegistry';
 import { WeatherSystem } from '../systems/WeatherSystem';
 import { ZoneSystem } from '../systems/ZoneSystem';
 import { FarmSystem, type ObjectView } from '../systems/FarmSystem';
+import { BuildSystem } from '../systems/BuildSystem';
+import { AnimalSystem } from '../systems/AnimalSystem';
+import { GATES } from '../economy/progression';
 import type { Economy } from '../economy/Economy';
 import { skyAt, weatherAt } from '../time/worldClock';
 import { OBJECTS, type ObjectDef } from '../world/objectCatalog';
@@ -120,9 +123,18 @@ export class WorldScene extends Phaser.Scene {
       .add(new AmbientSystem())
       .add(lighting)
       .add(new WeatherSystem(lighting))
-      .add(new IslandSystem(this.obstacles, (x, y, w, h, group) => this.addBlocker(x, y, w, h, group)));
     const economy = this.registry.get('economy') as Economy | undefined;
-    if (economy) this.systems.add(new FarmSystem(economy, this.objectViews));
+    // new worlds: Heart Island answers only to a grown world (the rules check it too)
+    const islandGate = () =>
+      this.map.variant === 'wild' && economy && economy.worldLevel < GATES.island ? `The heart stones stay dark... they wake at world level ${GATES.island}.` : null;
+    this.systems.add(new IslandSystem(this.obstacles, (x, y, w, h, group) => this.addBlocker(x, y, w, h, group), islandGate));
+    if (economy) {
+      const farm = new FarmSystem(economy, this.objectViews);
+      this.systems
+        .add(farm)
+        .add(new BuildSystem(economy, farm, this.objectViews, (x, y, w, h) => this.addBlocker(x, y, w, h)))
+        .add(new AnimalSystem(economy, farm));
+    }
 
     this.unsubscribeRemotes = this.network.subscribeRemotes((players) => this.syncRemotes(players));
 

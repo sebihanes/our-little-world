@@ -1,8 +1,13 @@
 import { GameEvent, gameEvents } from '../events';
 import type { GameNetwork } from '../network';
+import type { WorldVariant } from '../world/worldMap';
 import {
   CAN_CAPACITY,
-  CHESTS,
+  chestName,
+  CLASSIC_START,
+  CROP_LEVELS,
+  ROD,
+  WILD_START,
   CROP_BY_ID,
   ENERGY_REGEN_MS,
   ITEMS,
@@ -14,18 +19,17 @@ import {
   RECIPES,
   seedId,
   STACK_MAX,
-  START_COINS,
-  STARTER_ITEMS,
   TOOL_LEVEL_NAMES,
   TOOL_NAMES,
   TOOL_UPGRADES,
-  TOOLS,
   WATER_MS,
   type ChestId,
   type NodeKind,
   type ToolId,
 } from './catalog';
+import { ANIMALS, ANIMALS_PER_BUILDING, BUILDABLE_BY_ID, FISH, SAPLING_PRICES, type AnimalKind, type Skill } from './content';
 import { growMs, growthAt, parsePlotKey, plotKey, stageOf, type PlotState } from './growth';
+import { HOUSE_EXTENSION, levelForXp, MAX_XP_STEP, QUEST_BY_ID, skillLevelForXp, type QuestState } from './progression';
 
 /**
  * The farm economy as seen by this device. Shared data lives under worlds/{id}/state:
@@ -58,6 +62,53 @@ export interface NodeState {
   until: number;
 }
 
+/** Something the couple built: worlds/{id}/state/build/b_{tx}_{ty} (tx, ty = top-left tile). */
+export interface BuildState {
+  /** Buildable item id. */
+  o: string;
+  /** Rotation 0–3 (fences turn, others mirror on odd values). */
+  r?: number;
+  by: string;
+  at: number;
+}
+
+export interface AnimalState {
+  k: AnimalKind;
+  /** Build id of its coop/barn. */
+  h: string;
+  at: number;
+  /** Product last collected at. */
+  c: number;
+  /** Last petted at. */
+  p?: number;
+}
+
+export interface ProgressState {
+  world?: { xp: number };
+  players?: Record<string, { skills?: Partial<Record<Skill, number>>; seen?: Record<string, boolean> }>;
+}
+
+export interface WorldInfo {
+  start?: WorldVariant;
+  /** 1 = starter cabin, 2 = extended cottage. */
+  house?: number;
+}
+
+export function buildKey(tx: number, ty: number): string {
+  return `b_${tx}_${ty}`;
+}
+export function parseBuildKey(id: string): [number, number] {
+  const [, a, c] = id.split('_');
+  return [Number(a), Number(c)];
+}
+
+/** Tiles covered by a build (top-left anchor). */
+export function buildFootprint(id: string, b: BuildState): { x: number; y: number; w: number; h: number } {
+  const [x, y] = parseBuildKey(id);
+  const def = BUILDABLE_BY_ID[b.o];
+  return { x, y, w: def?.w ?? 1, h: def?.h ?? 1 };
+}
+
 export type ToastKind = 'good' | 'bad' | 'info' | 'coin';
 
 export interface ToastEvent {
@@ -69,6 +120,8 @@ export interface ToastEvent {
 export type HotbarSelection = { kind: 'tool'; tool: ToolId } | { kind: 'item'; item: string } | { kind: 'empty' };
 
 export const HOTBAR_ITEM_SLOTS = 5;
+/** Tool slots of the hotbar (keys 1–5); the rod slot stays empty until one is bought. */
+export const HOTBAR_TOOLS: ToolId[] = ['hoe', 'can', 'axe', 'pick', 'rod'];
 
 type Listener = () => void;
 
@@ -95,7 +148,18 @@ export class Economy {
   plots: Record<string, PlotState> = {};
   chests: Partial<Record<ChestId, Record<string, number>>> = {};
   nodes: Record<string, NodeState> = {};
+  cleared: Record<string, boolean> = {};
+  builds: Record<string, BuildState> = {};
+  animals: Record<string, AnimalState> = {};
+  quests: Record<string, QuestState> = {};
+  progress: ProgressState = {};
+  world: WorldInfo = {};
   loaded = false;
+  private pendingXp: Partial<Record<Skill, number>> = {};
+  private pendingWorldXp = 0;
+  private xpTimer = 0;
+  private lastLevel = 0;
+  private lastSkillLevels: Partial<Record<Skill, number>> = {};
 
   /** Hotbar: 0–3 tools, 4–8 item slots. */
   slot = 0;
@@ -113,7 +177,10 @@ export class Economy {
   private readonly invKey: string;
   private readonly hotbarKey: string;
 
-  constructor(readonly net: GameNetwork) {
+  constructor(
+    readonly net: GameNetwork,
+    readonly variant: WorldVariant = 'classic',
+  ) {
     this.invKey = `inventories/${net.localUid}`;
     this.hotbarKey = `olw-hotbar-${net.worldId}-${net.localUid}`;
     try {
@@ -140,6 +207,31 @@ export class Economy {
         this.nodes = (v as Record<string, NodeState> | null) ?? {};
         this.changed();
       }),
+      net.subscribeWorldState('cleared', (v) => {
+        this.cleared = (v as Record<string, boolean> | null) ?? {};
+        this.changed();
+      }),
+      net.subscribeWorldState('build', (v) => {
+        this.builds = (v as Record<string, BuildState> | null) ?? {};
+        this.changed();
+      }),
+      net.subscribeWorldState('animals', (v) => {
+        this.animals = (v as Record<string, AnimalState> | null) ?? {};
+        this.changed();
+      }),
+      net.subscribeWorldState('quests', (v) => {
+        this.quests = (v as Record<string, QuestState> | null) ?? {};
+        this.changed();
+      }),
+      net.subscribeWorldState('world', (v) => {
+        this.world = (v as WorldInfo | null) ?? {};
+        this.changed();
+      }),
+      net.subscribeWorldState('progress', (v) => {
+        this.progress = (v as ProgressState | null) ?? {};
+        this.checkLevelUps();
+        this.changed();
+      }),
       net.subscribeWorldState(this.invKey, (v) => {
         const inv = (v as InventoryState | null) ?? {};
         if (!this.gotInventory && inv.energy) {
@@ -163,7 +255,7 @@ export class Economy {
     const now = this.net.serverNow();
     if (!this.wallet) {
       await this.net
-        .transactWorldState<WalletState>('wallet', (cur) => (cur && typeof cur.coins === 'number' ? undefined : { coins: START_COINS, since: now }))
+        .transactWorldState<WalletState>('wallet', (cur) => (cur && typeof cur.coins === 'number' ? undefined : { coins: this.startKit.coins, since: now }))
         .catch((e) => console.warn('[economy] wallet init failed', e));
     }
     if (!this.inventory.started) {
@@ -171,7 +263,7 @@ export class Economy {
         .transactWorldState<InventoryState>(this.invKey, (cur) => {
           if (cur?.started) return undefined;
           const items = { ...(cur?.items ?? {}) };
-          for (const [id, n] of Object.entries(STARTER_ITEMS)) items[id] = Math.min(STACK_MAX, (items[id] ?? 0) + n);
+          for (const [id, n] of Object.entries(this.startKit.items)) items[id] = Math.min(STACK_MAX, (items[id] ?? 0) + n);
           return {
             ...(cur ?? {}),
             started: true,
@@ -189,17 +281,28 @@ export class Economy {
         this.energyV = MAX_ENERGY;
         this.energyAt = now;
         this.waterV = CAN_CAPACITY[1];
-        this.toast('Welcome to the farm! Basic tools and a few seeds are in your bag.', 'good');
+        this.toast(
+          this.variant === 'wild'
+            ? 'Welcome home! A little cabin, basic tools and 10 seeds. Everything else, you build together.'
+            : 'Welcome to the farm! Basic tools and a few seeds are in your bag.',
+          'good',
+        );
       }
     }
     if (!this.energyAt) this.energyAt = now;
+    this.lastLevel = this.worldLevel;
     this.loaded = true;
     this.cleanupNodes();
     this.changed();
   }
 
+  private get startKit() {
+    return this.variant === 'wild' ? WILD_START : CLASSIC_START;
+  }
+
   dispose(): void {
     this.flushPersist();
+    void this.flushXp();
     this.unsubs.forEach((u) => u());
     this.listeners.clear();
   }
@@ -273,6 +376,7 @@ export class Economy {
   }
 
   isSprinkled(tx: number, ty: number): boolean {
+    if (this.nearGreenhouse(tx, ty)) return true;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         if ((dx || dy) && this.plots[plotKey(tx + dx, ty + dy)]?.s) return true;
@@ -296,13 +400,16 @@ export class Economy {
   // ---------------------------------------------------------------- hotbar
 
   selection(): HotbarSelection {
-    if (this.slot < TOOLS.length) return { kind: 'tool', tool: TOOLS[this.slot] };
-    const item = this.itemSlots[this.slot - TOOLS.length];
+    if (this.slot < HOTBAR_TOOLS.length) {
+      const tool = HOTBAR_TOOLS[this.slot];
+      return tool === 'rod' && !this.hasRod ? { kind: 'empty' } : { kind: 'tool', tool };
+    }
+    const item = this.itemSlots[this.slot - HOTBAR_TOOLS.length];
     return item && this.count(item) > 0 ? { kind: 'item', item } : { kind: 'empty' };
   }
 
   select(slot: number): void {
-    this.slot = Math.max(0, Math.min(TOOLS.length + HOTBAR_ITEM_SLOTS - 1, slot));
+    this.slot = Math.max(0, Math.min(HOTBAR_TOOLS.length + HOTBAR_ITEM_SLOTS - 1, slot));
     this.changed();
   }
 
@@ -311,12 +418,12 @@ export class Economy {
     if (!this.isUsable(item)) return;
     const existing = this.itemSlots.indexOf(item);
     if (existing >= 0) {
-      this.slot = TOOLS.length + existing;
+      this.slot = HOTBAR_TOOLS.length + existing;
     } else {
-      let i = this.slot >= TOOLS.length ? this.slot - TOOLS.length : this.itemSlots.findIndex((s) => !s || this.count(s) === 0);
+      let i = this.slot >= HOTBAR_TOOLS.length ? this.slot - HOTBAR_TOOLS.length : this.itemSlots.findIndex((s) => !s || this.count(s) === 0);
       if (i < 0) i = 0;
       this.itemSlots[i] = item;
-      this.slot = TOOLS.length + i;
+      this.slot = HOTBAR_TOOLS.length + i;
       this.saveHotbar();
     }
     this.changed();
@@ -324,7 +431,9 @@ export class Economy {
 
   isUsable(item: string): boolean {
     const def = ITEMS[item];
-    return !!def && (def.kind === 'seed' || def.kind === 'food' || def.kind === 'placeable');
+    if (!def) return false;
+    if (def.kind === 'placeable') return item === 'fertilizer' || item === 'sprinkler';
+    return def.kind === 'seed' || !!def.energy;
   }
 
   /** New usable items flow into empty hotbar slots automatically. */
@@ -501,6 +610,16 @@ export class Economy {
     const seed = seedId(cropId);
     const plot = this.plots[key];
     if (!plot || plot.c || plot.s || this.count(seed) < 1) return false;
+    const crop = CROP_BY_ID[cropId];
+    if ((crop.level ?? 1) > this.worldLevel) {
+      this.toast(`${crop.name} needs world level ${crop.level}.`, 'bad');
+      return false;
+    }
+    const [ptx, pty] = parsePlotKey(key);
+    if (crop.greenhouse && !this.nearGreenhouse(ptx, pty)) {
+      this.toast(`${crop.name} only grows on the soil around a greenhouse.`, 'bad');
+      return false;
+    }
     if (!(await this.take({ [seed]: 1 }))) return false;
     const now = this.net.serverNow();
     const r = await this.net
@@ -514,6 +633,8 @@ export class Economy {
       await this.give({ [seed]: 1 });
       return false;
     }
+    this.gainXp('farming', 1);
+    void this.progressQuest('plant');
     return true;
   }
 
@@ -542,8 +663,12 @@ export class Economy {
       .catch(() => ({ committed: false }));
     if (!r.committed || !cropId) return null;
     const crop = CROP_BY_ID[cropId];
-    const amount = rand(crop.yield[0], crop.yield[1]);
+    let amount = rand(crop.yield[0], crop.yield[1]);
+    // a green thumb: higher farming levels sometimes give one more
+    if (Math.random() < Math.min(0.3, this.skillLevel('farming') * 0.01)) amount++;
     await this.give({ [cropId]: amount });
+    this.gainXp('farming', Math.ceil(crop.growMin * 0.8) + 1);
+    void this.progressQuest('harvest');
     return { crop: cropId, amount };
   }
 
@@ -592,7 +717,7 @@ export class Economy {
       .transactWorldState<NodeState>(`nodes/${nodeId}`, (cur) => (cur && cur.until > now ? undefined : { until: now + def.respawnMin * 60_000 }))
       .catch(() => ({ committed: false }));
     if (!r.committed) return null;
-    const level = this.toolLevel(def.tool);
+    const level = def.tool === 'any' ? 1 : this.toolLevel(def.tool);
     const drops: Record<string, number> = {};
     for (const d of def.drops) {
       if (d.chance !== undefined && Math.random() > d.chance + (level - 1) * 0.04) continue;
@@ -600,7 +725,55 @@ export class Economy {
       drops[d.item] = (drops[d.item] ?? 0) + n;
     }
     await this.give(drops);
+    this.afterGather(kind, drops);
     return drops;
+  }
+
+  private afterGather(kind: NodeKind, drops: Record<string, number>): void {
+    const def = NODES[kind];
+    this.gainXp(def.skill, def.xp);
+    if (drops.wood) void this.progressQuest('wood', drops.wood);
+    if (drops.copper) void this.progressQuest('mine', drops.copper);
+  }
+
+  /**
+   * Clears a weed, rock or tree on the couple's own land for good (it does not grow back).
+   * The claim is a transaction, so only one player gets the drops.
+   */
+  async clear(clearKey: string, kind: NodeKind): Promise<Record<string, number> | null> {
+    const def = NODES[kind];
+    const r = await this.net.transactWorldState<boolean>(`cleared/${clearKey}`, (cur) => (cur ? undefined : true)).catch(() => ({ committed: false }));
+    if (!r.committed) return null;
+    const level = def.tool === 'any' ? 1 : this.toolLevel(def.tool);
+    const drops: Record<string, number> = {};
+    for (const d of def.drops) {
+      if (d.chance !== undefined && Math.random() > d.chance) continue;
+      const n = rand(d.min, d.max) + (d.item === 'wood' || d.item === 'stone' ? level - 1 : 0);
+      drops[d.item] = (drops[d.item] ?? 0) + n;
+    }
+    // weeds hide a random starter seed now and then
+    if (drops.seed_turnip) {
+      const seeds = ['seed_turnip', 'seed_carrot', 'seed_potato'];
+      const pick = seeds[Math.floor(Math.random() * seeds.length)];
+      delete drops.seed_turnip;
+      drops[pick] = 1;
+    }
+    await this.give(drops);
+    this.afterGather(kind, drops);
+    void this.progressQuest('clear');
+    return drops;
+  }
+
+  // ---------------------------------------------------------------- fishing
+
+  /** Called when the fishing minigame succeeds. */
+  async catchFish(fishId: string): Promise<boolean> {
+    const f = FISH.find((x) => x.id === fishId);
+    if (!f) return false;
+    if (!(await this.give({ [fishId]: 1 }))) return false;
+    this.gainXp('fishing', f.xp);
+    void this.progressQuest('fish');
+    return true;
   }
 
   // ---------------------------------------------------------------- eating
@@ -623,6 +796,10 @@ export class Economy {
   async buy(seed: string, qty: number): Promise<boolean> {
     const crop = CROP_BY_ID[seed.replace(/^seed_/, '')];
     if (!crop || qty < 1) return false;
+    if ((crop.level ?? 1) > this.worldLevel) {
+      this.toast(`Unlocks at world level ${crop.level}.`, 'bad');
+      return false;
+    }
     if (this.count(seed) + qty > STACK_MAX) {
       this.toast('You can’t carry that many.', 'bad');
       return false;
@@ -658,6 +835,8 @@ export class Economy {
       total -= step;
     }
     this.toast(`Sold ${qty} ${def.name} for ${earned}`, 'coin', item);
+    if (def.kind === 'produce' || def.kind === 'food' || def.kind === 'fish' || def.kind === 'animal') void this.progressQuest('sell');
+    this.gainXp('farming', Math.min(MAX_XP_STEP, Math.floor(earned / 60)));
     return true;
   }
 
@@ -693,20 +872,49 @@ export class Economy {
 
   // ---------------------------------------------------------------- crafting
 
+  /** Why a recipe can't be made yet (null = unlocked). */
+  recipeLock(recipeId: string): string | null {
+    const r = RECIPES.find((x) => x.id === recipeId);
+    if (!r) return 'Unknown recipe';
+    if (r.level > this.worldLevel) return `World level ${r.level}`;
+    if (r.quest && !this.quests[r.quest]?.done) return `Objective: ${QUEST_BY_ID[r.quest]?.title ?? r.quest}`;
+    return null;
+  }
+
   canCraft(recipeId: string): boolean {
     const r = RECIPES.find((x) => x.id === recipeId);
-    return !!r && Object.entries(r.needs).every(([id, n]) => this.count(id) >= n);
+    return (
+      !!r &&
+      !this.recipeLock(recipeId) &&
+      Object.entries(r.needs).every(([id, n]) => this.count(id) >= n) &&
+      this.coins >= (r.coins ?? 0)
+    );
   }
 
   async craft(recipeId: string): Promise<boolean> {
     const r = RECIPES.find((x) => x.id === recipeId);
     if (!r) return false;
+    const lock = this.recipeLock(recipeId);
+    if (lock) {
+      this.toast(`Locked: ${lock}`, 'bad');
+      return false;
+    }
+    if (r.coins && !(await this.txWallet(-r.coins))) {
+      this.toast('Not enough coins.', 'bad');
+      return false;
+    }
     const ok = await this.txInventory(
       (inv) => Object.entries(r.needs).every(([id, n]) => addTo(inv.items!, id, -n)) && addTo(inv.items!, r.makes, r.count),
     );
-    if (ok) this.toast(`Crafted ${r.count > 1 ? `${r.count} ` : ''}${itemName(r.makes)}!`, 'good', r.makes);
-    else this.toast('Missing ingredients.', 'bad');
-    return ok;
+    if (!ok) {
+      if (r.coins) await this.txWallet(r.coins);
+      this.toast('Missing ingredients.', 'bad');
+      return false;
+    }
+    this.toast(`${r.skill === 'cooking' ? 'Cooked' : 'Crafted'} ${r.count > 1 ? `${r.count} ` : ''}${itemName(r.makes)}!`, 'good', r.makes);
+    this.gainXp(r.skill, r.xp);
+    if (r.skill === 'cooking') void this.progressQuest('cook');
+    return true;
   }
 
   // ---------------------------------------------------------------- chests
@@ -726,7 +934,7 @@ export class Economy {
       .catch(() => ({ committed: false }));
     if (!r.committed) {
       await this.give({ [item]: qty });
-      this.toast(`${CHESTS[chest]} is full for that item.`, 'bad');
+      this.toast(`${chestName(chest)} is full for that item.`, 'bad');
       return false;
     }
     return true;
@@ -756,5 +964,390 @@ export class Economy {
       return false;
     }
     return true;
+  }
+
+  // ---------------------------------------------------------------- progress
+
+  get worldXp(): number {
+    return this.progress.world?.xp ?? 0;
+  }
+
+  get worldLevel(): number {
+    return levelForXp(this.worldXp);
+  }
+
+  skillXp(skill: Skill, uid = this.net.localUid): number {
+    return this.progress.players?.[uid]?.skills?.[skill] ?? 0;
+  }
+
+  skillLevel(skill: Skill, uid = this.net.localUid): number {
+    return skillLevelForXp(this.skillXp(skill, uid));
+  }
+
+  /** XP is batched and saved every couple of seconds (world XP is shared by both players). */
+  gainXp(skill: Skill, amount: number): void {
+    if (amount <= 0) return;
+    this.pendingXp[skill] = (this.pendingXp[skill] ?? 0) + amount;
+    this.pendingWorldXp += amount;
+    window.clearTimeout(this.xpTimer);
+    this.xpTimer = window.setTimeout(() => void this.flushXp(), 1500);
+  }
+
+  private async flushXp(): Promise<void> {
+    window.clearTimeout(this.xpTimer);
+    const world = this.pendingWorldXp;
+    const skills = this.pendingXp;
+    this.pendingWorldXp = 0;
+    this.pendingXp = {};
+    try {
+      for (let left = world; left > 0; left -= MAX_XP_STEP) {
+        const step = Math.min(left, MAX_XP_STEP);
+        await this.net.transactWorldState<{ xp: number }>('progress/world', (cur) => ({ xp: (cur?.xp ?? 0) + step }));
+      }
+      for (const [skill, amount] of Object.entries(skills)) {
+        for (let left = amount ?? 0; left > 0; left -= MAX_XP_STEP) {
+          const step = Math.min(left, MAX_XP_STEP);
+          await this.net.transactWorldState<number>(`progress/players/${this.net.localUid}/skills/${skill}`, (cur) => (cur ?? 0) + step);
+        }
+      }
+    } catch (e) {
+      console.warn('[economy] could not save progress', e);
+    }
+  }
+
+  private checkLevelUps(): void {
+    if (!this.loaded) return;
+    const level = this.worldLevel;
+    if (level > this.lastLevel) {
+      for (let l = this.lastLevel + 1; l <= level; l++) gameEvents.emit(GameEvent.LevelUp, { level: l });
+      this.lastLevel = level;
+    }
+    for (const sk of Object.keys(this.progress.players?.[this.net.localUid]?.skills ?? {}) as Skill[]) {
+      const lv = this.skillLevel(sk);
+      const before = this.lastSkillLevels[sk];
+      if (before !== undefined && lv > before) this.toast(`${sk[0].toUpperCase()}${sk.slice(1)} level ${lv}!`, 'good');
+      this.lastSkillLevels[sk] = lv;
+    }
+  }
+
+  /** First visit of a place gives exploring XP (once per player). */
+  async visitRegion(region: string): Promise<void> {
+    if (!this.loaded || this.progress.players?.[this.net.localUid]?.seen?.[region]) return;
+    const r = await this.net
+      .transactWorldState<boolean>(`progress/players/${this.net.localUid}/seen/${region}`, (cur) => (cur ? undefined : true))
+      .catch(() => ({ committed: false }));
+    if (!r.committed) return;
+    this.gainXp('exploring', 40);
+    void this.progressQuest('explore');
+  }
+
+  // ---------------------------------------------------------------- objectives
+
+  async progressQuest(id: string, inc = 1): Promise<void> {
+    const q = QUEST_BY_ID[id];
+    if (!q || this.quests[id]?.done || !this.loaded) return;
+    let finished = false;
+    const r = await this.net
+      .transactWorldState<QuestState>(`quests/${id}`, (cur) => {
+        finished = false;
+        if (cur?.done) return undefined;
+        const n = Math.min(q.target, (cur?.n ?? 0) + inc);
+        finished = n >= q.target;
+        return { ...(cur ?? {}), n, done: finished };
+      })
+      .catch(() => ({ committed: false }));
+    if (r.committed && finished) {
+      gameEvents.emit(GameEvent.QuestDone, { id });
+      this.toast(`Objective complete: ${q.title}! Claim the reward in the journal (J).`, 'good');
+    }
+  }
+
+  /** Rewards are claimed once per couple: the first claim wins the transaction. */
+  async claimQuest(id: string): Promise<boolean> {
+    const q = QUEST_BY_ID[id];
+    if (!q) return false;
+    const r = await this.net
+      .transactWorldState<QuestState>(`quests/${id}`, (cur) => (cur?.done && !cur.claimed ? { ...cur, claimed: true } : undefined))
+      .catch(() => ({ committed: false }));
+    if (!r.committed) return false;
+    await this.txWallet(q.coins);
+    this.pendingWorldXp += q.xp;
+    this.pendingXp.exploring = this.pendingXp.exploring ?? 0;
+    void this.flushXp();
+    this.toast(`Reward: ${q.coins} coins and ${q.xp} XP`, 'coin');
+    return true;
+  }
+
+  // ---------------------------------------------------------------- building
+
+  buildAt(tx: number, ty: number): string | null {
+    for (const [id, b] of Object.entries(this.builds)) {
+      const f = buildFootprint(id, b);
+      if (tx >= f.x && tx < f.x + f.w && ty >= f.y && ty < f.y + f.h) return id;
+    }
+    return null;
+  }
+
+  private overlaps(all: Record<string, BuildState>, x: number, y: number, w: number, h: number): boolean {
+    for (const [id, b] of Object.entries(all)) {
+      const f = buildFootprint(id, b);
+      if (x < f.x + f.w && x + w > f.x && y < f.y + f.h && y + h > f.y) return true;
+    }
+    return false;
+  }
+
+  /** Soil within 3 tiles of a greenhouse is always watered and grows rare crops. */
+  nearGreenhouse(tx: number, ty: number): boolean {
+    for (const [id, b] of Object.entries(this.builds)) {
+      if (b.o !== 'greenhouse') continue;
+      const f = buildFootprint(id, b);
+      if (tx >= f.x - 3 && tx < f.x + f.w + 3 && ty >= f.y - 2 && ty < f.y + f.h + 3) return true;
+    }
+    return false;
+  }
+
+  buildLock(item: string): string | null {
+    const def = BUILDABLE_BY_ID[item];
+    if (!def) return 'Not buildable';
+    if (def.level > this.worldLevel) return `World level ${def.level}`;
+    return null;
+  }
+
+  /** Places a buildable from the bag at tile (tx, ty) (top-left of its footprint). */
+  async placeBuild(item: string, tx: number, ty: number, rot: number, indoors: boolean): Promise<boolean> {
+    const def = BUILDABLE_BY_ID[item];
+    if (!def || this.count(item) < 1) return false;
+    const lock = this.buildLock(item);
+    if (lock) {
+      this.toast(`Locked: ${lock}`, 'bad');
+      return false;
+    }
+    if (!(await this.take({ [item]: 1 }))) return false;
+    const id = buildKey(tx, ty);
+    const now = this.net.serverNow();
+    const r = await this.net
+      .transactWorldState<Record<string, BuildState>>('build', (cur) => {
+        const all = { ...(cur ?? {}) };
+        if (all[id] || this.overlaps(all, tx, ty, def.w, def.h)) return undefined;
+        all[id] = { o: item, r: rot % 4, by: this.net.localUid, at: now };
+        return all;
+      })
+      .catch((e) => {
+        console.warn('[economy] build failed', e);
+        return { committed: false };
+      });
+    if (!r.committed) {
+      await this.give({ [item]: 1 });
+      this.toast('Something is already there.', 'bad');
+      return false;
+    }
+    this.gainXp('crafting', Math.max(2, Math.round(def.level / 2)));
+    if (item === 'chest') void this.progressQuest('chest');
+    if (indoors && def.cat === 'furniture') void this.progressQuest('decorate');
+    return true;
+  }
+
+  /** Picks a build back up into the bag (chests must be empty, homes without animals). */
+  async pickupBuild(id: string): Promise<boolean> {
+    const b = this.builds[id];
+    if (!b) return false;
+    if (b.o === 'chest' && Object.values(this.chests[id] ?? {}).some((n) => n > 0)) {
+      this.toast('Empty the chest first.', 'bad');
+      return false;
+    }
+    if (Object.values(this.animals).some((a) => a.h === id)) {
+      this.toast('Animals live here!', 'bad');
+      return false;
+    }
+    if (this.count(b.o) >= STACK_MAX) return false;
+    let item = '';
+    const r = await this.net
+      .transactWorldState<Record<string, BuildState>>('build', (cur) => {
+        if (!cur?.[id]) return undefined;
+        item = cur[id].o;
+        const all = { ...cur };
+        delete all[id];
+        return all;
+      })
+      .catch(() => ({ committed: false }));
+    if (!r.committed || !item) return false;
+    await this.give({ [item]: 1 });
+    return true;
+  }
+
+  // ---------------------------------------------------------------- animals
+
+  animalsIn(buildId: string): string[] {
+    return Object.keys(this.animals).filter((id) => this.animals[id].h === buildId);
+  }
+
+  /** A home with room for one more of this kind, or null. */
+  freeHomeFor(kind: AnimalKind): string | null {
+    const def = ANIMALS[kind];
+    for (const [id, b] of Object.entries(this.builds)) {
+      if (b.o === def.home && this.animalsIn(id).length < ANIMALS_PER_BUILDING) return id;
+    }
+    return null;
+  }
+
+  animalLock(kind: AnimalKind): string | null {
+    const def = ANIMALS[kind];
+    if (def.level > this.worldLevel) return `World level ${def.level}`;
+    if (!this.freeHomeFor(kind)) return def.home === 'coop' ? 'Needs a Chicken Coop with room' : 'Needs a Barn with room';
+    return null;
+  }
+
+  async buyAnimal(kind: AnimalKind): Promise<boolean> {
+    const def = ANIMALS[kind];
+    const lock = this.animalLock(kind);
+    if (lock) {
+      this.toast(lock, 'bad');
+      return false;
+    }
+    const home = this.freeHomeFor(kind)!;
+    if (!(await this.txWallet(-def.price))) {
+      this.toast('Not enough coins.', 'bad');
+      return false;
+    }
+    const now = this.net.serverNow();
+    const id = `a${now.toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+    const r = await this.net
+      .transactWorldState<AnimalState>(`animals/${id}`, (cur) => (cur ? undefined : { k: kind, h: home, at: now, c: now }))
+      .catch((e) => {
+        console.warn('[economy] animal failed', e);
+        return { committed: false };
+      });
+    if (!r.committed) {
+      await this.txWallet(def.price);
+      return false;
+    }
+    this.toast(`Welcome home, little ${def.name.toLowerCase()}!`, 'good');
+    this.gainXp('farming', 20);
+    void this.progressQuest('animal');
+    return true;
+  }
+
+  animalReady(id: string, now = this.net.serverNow()): boolean {
+    const a = this.animals[id];
+    return !!a && now - a.c >= ANIMALS[a.k].everyMin * 60_000;
+  }
+
+  /** Collects the animal's product if it's ready, otherwise pets it. */
+  async tendAnimal(id: string): Promise<{ collected?: string; petted?: boolean } | null> {
+    const a = this.animals[id];
+    if (!a) return null;
+    const def = ANIMALS[a.k];
+    const now = this.net.serverNow();
+    if (this.animalReady(id, now)) {
+      const r = await this.net
+        .transactWorldState<AnimalState>(`animals/${id}`, (cur) => (cur && now - cur.c >= def.everyMin * 60_000 ? { ...cur, c: now } : undefined))
+        .catch(() => ({ committed: false }));
+      if (!r.committed) return null;
+      await this.give({ [def.produce]: 1 });
+      this.gainXp('farming', 5);
+      return { collected: def.produce };
+    }
+    if (a.p && now - a.p < 5 * 60_000) return { petted: false };
+    const r = await this.net
+      .transactWorldState<AnimalState>(`animals/${id}`, (cur) => (cur && (!cur.p || now - cur.p >= 5 * 60_000) ? { ...cur, p: now } : undefined))
+      .catch(() => ({ committed: false }));
+    if (r.committed) this.gainXp('farming', 2);
+    return { petted: r.committed };
+  }
+
+  // ---------------------------------------------------------------- other purchases
+
+  get hasRod(): boolean {
+    return (this.inventory.tools?.rod ?? 0) > 0;
+  }
+
+  async buyRod(): Promise<boolean> {
+    if (this.hasRod) return false;
+    if (this.worldLevel < ROD.level) {
+      this.toast(`Unlocks at world level ${ROD.level}.`, 'bad');
+      return false;
+    }
+    if (!(await this.txWallet(-ROD.coins))) {
+      this.toast('Not enough coins.', 'bad');
+      return false;
+    }
+    const ok = await this.txInventory((inv) => {
+      if (inv.tools?.rod) return false;
+      inv.tools = { ...(inv.tools ?? {}), rod: 1 };
+      return true;
+    });
+    if (!ok) {
+      await this.txWallet(ROD.coins);
+      return false;
+    }
+    this.toast('A fishing rod! Face water and press Space.', 'good');
+    return true;
+  }
+
+  async buySapling(id: string): Promise<boolean> {
+    const price = SAPLING_PRICES[id];
+    const def = BUILDABLE_BY_ID[id];
+    if (!price || !def) return false;
+    if (def.level > this.worldLevel) {
+      this.toast(`Unlocks at world level ${def.level}.`, 'bad');
+      return false;
+    }
+    if (!(await this.txWallet(-price))) {
+      this.toast('Not enough coins.', 'bad');
+      return false;
+    }
+    if (!(await this.give({ [id]: 1 }))) {
+      await this.txWallet(price);
+      return false;
+    }
+    this.toast(`Bought a ${def.name}. Press B to plant it.`, 'coin', id);
+    return true;
+  }
+
+  get houseLevel(): number {
+    return this.variant === 'wild' ? (this.world.house ?? 1) : 2;
+  }
+
+  houseLock(): string | null {
+    if (this.houseLevel >= 2) return 'Already extended';
+    if (this.worldLevel < HOUSE_EXTENSION.level) return `World level ${HOUSE_EXTENSION.level}`;
+    return null;
+  }
+
+  async extendHouse(): Promise<boolean> {
+    const lock = this.houseLock();
+    if (lock) {
+      this.toast(lock, 'bad');
+      return false;
+    }
+    const cost = HOUSE_EXTENSION;
+    if (Object.entries(cost.items).some(([id, n]) => this.count(id) < n)) {
+      this.toast('You need more materials.', 'bad');
+      return false;
+    }
+    if (!(await this.txWallet(-cost.coins))) {
+      this.toast('Not enough coins.', 'bad');
+      return false;
+    }
+    if (!(await this.take(cost.items))) {
+      await this.txWallet(cost.coins);
+      return false;
+    }
+    const r = await this.net
+      .transactWorldState<WorldInfo>('world', (cur) => ((cur?.house ?? 1) >= 2 ? undefined : { ...(cur ?? {}), house: 2 }))
+      .catch(() => ({ committed: false }));
+    if (!r.committed) {
+      await this.give(cost.items);
+      await this.txWallet(cost.coins);
+      return false;
+    }
+    this.gainXp('crafting', 150);
+    this.toast('Your home grew! The cabin is now a real cottage.', 'good');
+    return true;
+  }
+
+  /** Level needed for crop `id` (for UI). */
+  cropLevel(id: string): number {
+    return CROP_LEVELS[id] ?? 1;
   }
 }

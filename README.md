@@ -40,11 +40,16 @@ GitHub Pages + GitHub Actions.
   coroanele copacilor devin transparente când treci prin spatele lor.
 - **Minimapă** (M sau click pentru hartă mare cu nume de zone), **ceas și vreme** în HUD, iar cardul
   partenerului arată unde se află („is at Mirror Lake”).
-- **Fermă, inventar și economie** (vezi mai jos): săpat, plantat, udat, 26 de culturi, recoltare, vânzare,
+- **Fermă, inventar și economie** (vezi mai jos): săpat, plantat, udat, 28 de culturi, recoltare, vânzare,
   magazine, portofel comun, cufere comune, unelte cu upgrade, energie, tăiat lemne, minerit și crafting.
-- **Controale**: WASD / săgeți, Shift = alergare; **1–9** = hotbar (1–4 unelte, 5–9 semințe/obiecte, sau
-  rotița mouse-ului); **Space** sau click pe un tile din apropiere = folosește unealta; **E** = interacțiune
-  (magazin, cufăr, lada de livrare, pat, recoltare); **I** = rucsac și crafting; **Z X C V** = emote-uri.
+- **Progres de la zero** (vezi mai jos): lumile noi pornesc dintr-un teren sălbatic cu o căsuță mică.
+  Totul se construiește prin muncă: nivel comun al lumii, 6 abilități, obiective, Build Mode, animale,
+  pescuit și extinderea casei.
+- **Controale**: WASD / săgeți, Shift = alergare; **1–0** = hotbar (1–5 unelte: sapă, stropitoare, topor,
+  târnăcop, undiță; 6–0 semințe/obiecte; sau rotița mouse-ului); **Space** sau click pe un tile din apropiere =
+  folosește unealta; **E** = interacțiune (magazin, cufăr, lada de livrare, pat, recoltare, cules, animale);
+  **I** = rucsac și crafting; **B** = Build Mode (**R** rotește, **Space**/click amplasează, **Q** ridică,
+  **Esc** iese); **J** = jurnalul cu obiective; **Z X C V** = emote-uri.
   Pe telefon: joystick virtual, butonul mare ⛏ (folosește), butonul ✋ (interacțiune), hotbar atingibil.
 
 ### Ferma și economia
@@ -61,8 +66,9 @@ GitHub Pages + GitHub Actions.
   actualizare, `w` udat până la). Creșterea se calculează din ceasul serverului, deci continuă când amândoi
   sunteți offline. Pământul ud crește la viteză maximă, cel uscat la jumătate. Ploaia udă tot, aspersoarele udă
   cele 8 ploturi din jur, iar îngrășământul dă +30%.
-- **Economie relaxată**: cuplul începe cu **500 de monede**, unelte de bază și semințe (10 napi, 5 morcovi,
-  5 lalele, 3 căpșuni). Culturile durează între 3 și 24 de minute reale, iar prima recoltă își scoate banii.
+- **Economie relaxată**: lumile noi încep cu **100 de monede**, unelte de bază și 5 semințe de morcovi + 5 de
+  cartofi. Lumile create înainte de actualizarea „de la zero” își păstrează startul vechi (500 de monede, 10 napi,
+  5 morcovi, 5 lalele, 3 căpșuni) și tot ce au construit. Culturile durează între 3 și 24 de minute reale.
 - **Magazine**: Maple General Store (legume, fructe, grâu; vânzare; upgrade-uri de unelte) și Petal & Stem
   (flori). Intră la ușa lor din sat și apasă E.
 - **Inventar individual** (max 999 pe stivă), **cufere comune** (cufărul fermei și cel din casă), **hotbar**
@@ -74,12 +80,66 @@ GitHub Pages + GitHub Actions.
 - **Resurse**: copacii din pădure și din sălbăticie dau lemn și lasă un ciot (cresc la loc în 60 de minute),
   pietrele dau piatră și uneori cupru, iar în Moonstone Cave sunt vene de cupru, fier (cere târnăcop de cupru)
   și aur (cere târnăcop de fier), plus cristale.
-- **Crafting** (I → Crafting): îngrășământ, aspersor, salată, gem, plăcintă, buchet și colier.
+- **Crafting** (I → Crafting), pe categorii: de bază, fermă, mobilier, decor, clădiri, gătit și cadouri.
+  Fiecare rețetă arată nivelul cerut, materialele, monedele și obiectivul necesar.
 - **Feedback**: animații de unealtă, particule (pământ, apă, așchii, frunze, sclipiri), copaci care cad, iconițe
   plutitoare, notificări și sunete sintetizate (fără fișiere audio; buton de mute).
 - **Fără duplicări**: orice acțiune care se poate ciocni cu a partenerului (recoltare, cumpărare, cufere,
   resurse, plantare) e o **tranzacție Firebase**. Doar unul câștigă, iar dacă al doilea pas eșuează se face
   rambursare (de exemplu, sămânța se întoarce în rucsac dacă partenerul a plantat o clipă mai devreme).
+
+### Progres: totul se construiește împreună
+
+- **Start sălbatic** (lumi noi, `state/world.start = 'wild'`): pe terenul vostru (Our Cottage, Our Farm,
+  Rose Garden) cresc buruieni, pietre și copaci tineri. Nu există fermă, garduri, cufere sau decor gata făcut.
+  Casa e o căbănuță aproape goală (pat, fereastră, preș), cu o parte nefinisată în spatele unui perete de scânduri.
+- **Curățarea terenului**: buruienile se smulg cu orice unealtă (fibre, uneori o sămânță), pietrele se sparg cu
+  târnăcopul, copacii se taie cu toporul. Pe terenul vostru dispar **definitiv** (`state/cleared`), deci locul
+  rămâne liber pentru culturi și construcții. În sălbăticie, resursele cresc la loc.
+- **Săpat manual**: sapa merge pe iarbă sau pământ, doar pe terenul vostru, unde nu e nimic construit.
+- **Cules**: tufele de mure, ciupercile și merii dau fructe sălbatice care cresc la loc.
+- **Pescuit** (nivelul 2, undiță de 150 de monede): stai cu fața la apă și apasă Space, apoi Space din nou când
+  pluta se scufundă și apare „!”. 12 pești, în funcție de apă (lac, râu, mare, iaz, peșteră), de oră și de
+  nivelul de pescuit.
+- **Nivelul lumii** (comun) crește din tot ce faceți amândoi. Pe lângă el, fiecare are **6 abilități**: farming,
+  fishing, mining, crafting, cooking, exploring. Curba e blândă (nivelul 2 = 100 XP, 10 = 3.060, 25 = 18.960,
+  50 = 75.460, 100 = 300.960).
+- **Ce se deblochează** (panoul „Our progress”, click pe insigna de nivel):
+
+  | Nivel | Deblocări |
+  | --- | --- |
+  | 1 | culturile de bază, cules, curățat teren, cufăr, ladă de livrare, gard, potecă |
+  | 2 | undiță și pescuit, ridichi, lalele, potecă de piatră, foc de tabără |
+  | 3 | mobilier de bază (masă, scaun, bancă, ghivece), puieți de stejar și mesteacăn |
+  | 4 | **Moonstone Cave** (dispare surpătura de la intrare), felinare, cutie poștală |
+  | 5 | **găini + coteț** (după obiectivul „primul cufăr”), măr |
+  | 6 | vene de fier, fântână, comode |
+  | 8 | **vaci + hambar** (după obiectivul „primul animal”) |
+  | 10 | **extinderea casei** (2.500 de monede, 150 lemn, 80 piatră, 10 cupru), bibliotecă, canapea, bucătărie |
+  | 12 | cristale, iaz, gard viu |
+  | 15 | **seră** (după obiectivul „împreună”) + culturi rare (ananas, pepene verde) |
+  | 20 | vene de aur în peșteră |
+  | 22 | moonmelon (seră) |
+  | 25 | **Heart Island** |
+  | 30 | mobilier premium (șemineu, covor-inimă), alpaca |
+  | 50 | legendar: arcadă de trandafiri, fântână, puiet magic |
+  | 100 | final: altarul lunii, copacul străvechi |
+
+- **Magazinele cresc odată cu lumea**: arată ce e de vânzare acum și următoarele deblocări (blocate, cu nivelul,
+  prețul și un preview gri). Florăria vinde și puieți, magazinul general vinde animale, undița și upgrade-uri.
+- **Build Mode** (B): alegi un obiect construit, vezi un preview transparent pe o grilă, verde dacă încape și
+  roșu (cu motivul) dacă nu. Îl rotești cu R, îl amplasezi cu Space sau click, și îl poți ridica la loc cu Q.
+  Afară se construiește doar pe terenul vostru, iar mobilierul merge și în casă. Construcțiile sunt salvate ca
+  `state/build/b_{tx}_{ty}` și au coliziuni, lumini și funcții reale: cuferele construite au propriul spațiu
+  comun, lada de livrare vinde, iazul și fântâna sunt apă, iar sera ține udat solul din jur și permite culturi rare.
+- **Animale**: găini (ouă, la 10 min), vaci (lapte, la 15 min), alpaca (lână, la 25 min), câte 4 pe clădire.
+  Se plimbă în fața cotețului sau a hambarului (poziția derivă din ceasul serverului, deci e identică pe ambele
+  dispozitive). Cu E strângi produsul sau le mângâi. Nu există penalizări dacă lipsiți.
+- **Obiective** (J, plus un tracker pe ecran): plantează prima sămânță, recoltează prima cultură, adună 10 lemne,
+  construiește primul cufăr, vinde prima recoltă, adoptă primul animal, decorează casa, faceți ceva împreună
+  (o acțiune lângă partener). Apoi aventuri: pescuit, gătit, explorare, minerit, curățat teren. Recompensa
+  (monede + XP) se revendică o singură dată pe cuplu (tranzacție).
+- **Extinderea casei** (nivelul 10): căbănuța devine cottage-ul mare, iar peretele de scânduri din interior dispare.
 
 Toată grafica este pixel art originală, procedurală, generată în cod (`src/game/art`): nu există fișiere externe
 de asset-uri și nicio licență terță. Terenul e „copt” în bucăți de 512×512 px: cele vizibile la pornire,
@@ -214,8 +274,11 @@ src/
 │   ├── world/               # hartă deterministă (seed fix): mapgen/ (overworld, interioare), regiuni,
 │   │                        #   catalog de obiecte (coliziuni, lumini, umbre), spawn.ts (poziții valide)
 │   ├── time/worldClock.ts   # ora și vremea, derivate din ceasul serverului
-│   ├── systems/             # Zone (uși, bannere), AnimatedTiles, Ambient, Lighting, Weather, Island, Farm
-│   ├── economy/             # catalog.ts (culturi, obiecte, prețuri, rețete), growth.ts, Economy.ts (tranzacții)
+│   ├── systems/             # Zone (uși, bannere), AnimatedTiles, Ambient, Lighting, Weather, Island,
+│   │                        #   Farm (unelte, curățat, cules, pescuit), Build (Build Mode, porți), Animal
+│   ├── economy/             # catalog.ts (culturi, obiecte, prețuri, rețete), content.ts (pești, construcții,
+│   │                        #   animale), progression.ts (niveluri, obiective, deblocări), growth.ts,
+│   │                        #   Economy.ts (toate tranzacțiile)
 │   ├── audio/sfx.ts         # efecte sonore sintetizate (Web Audio)
 │   ├── art/                 # pixel art procedural: personaje, natură, clădiri, interioare, teren, efecte
 │   └── input/               # tastatură + joystick virtual
@@ -232,12 +295,19 @@ worlds/{worldId}/
   slots/partner { uid, token, joinedAt }        # poate fi revendicat o singură dată, cu tokenul corect
   players/{uid} { name, appearance, x, y, dir, moving, updatedAt, emote }
   presence/{uid} { connections/{id}: true, lastSeen }
+  state/world   { start: 'wild', house: 1|2, at } # doar lumile noi; lipsește la lumile „classic”
   state/island  { unlocked, by, updatedAt }     # Heart Island deblocată
-  state/wallet  { coins, since }                # portofelul comun (start 500, doar întregi ≥ 0)
+  state/wallet  { coins, since }                # portofelul comun (start 100 „wild” / 500 „classic”)
+  state/progress/world { xp }                   # XP-ul comun al lumii
+  state/progress/players/{uid} { skills/{skill}: xp, seen/{regiune}: true }
+  state/quests/{id} { n, done, claimed }        # obiective comune
+  state/build/b_{tx}_{ty} { o, r, by, at }      # construcții (colțul stânga-sus al amprentei)
+  state/animals/{id} { k, h, at, c, p }         # tip, clădirea-casă, sosire, ultima recoltă, ultima mângâiere
+  state/cleared/{t|r|w}_{tx}_{ty}: true         # teren curățat definitiv (lumi noi)
   state/farm/plots/{tx_ty} { t, c, p, g, u, w, f, s, h }   # pământ săpat, cultură, timestamp-uri
-  state/inventories/{uid} { started, items/{id}: n, tools/{hoe|can|axe|pick}: 1–4, energy {v, at}, water }
-  state/chests/{home|farm}/{id}: n             # cufere comune
-  state/nodes/{t|r|o}_{tx}_{ty} { until }       # copaci/pietre/minereuri epuizate până la
+  state/inventories/{uid} { started, items/{id}: n, tools/{hoe|can|axe|pick}: 1–4, tools/rod: 1, energy, water }
+  state/chests/{home|farm|b_tx_ty}/{id}: n     # cufere comune (și cele construite)
+  state/nodes/{t|r|o|f}_{tx}_{ty} { until }     # copaci/pietre/minereuri/cules epuizate până la
   state/{system}/...                            # sistemele viitoare (animale, construcții, quest-uri)
 users/{uid}/worlds/{worldId} { name, joinedAt } # „Your worlds”
 ```
@@ -249,8 +319,22 @@ users/{uid}/worlds/{worldId} { name, joinedAt } # „Your worlds”
   50.000 pe scriere (vânzările mari se împart în pași).
 - Ploturile au chei de coordonate, culturile au id-uri valide, iar timestamp-urile nu pot fi în viitor (fără
   culturi instant).
-- Cuferele sunt doar `home` și `farm`. Resursele au chei valide și nu pot fi blocate mai mult de 2 ore.
+- Cuferele sunt `home`, `farm` sau un cufăr construit (`b_x_y`). Resursele au chei valide și nu pot fi blocate
+  mai mult de 2 ore.
+- **Deblocările sunt verificate de server**, pe baza XP-ului lumii salvat în baza de date (nu a interfeței sau a
+  datelor locale): culturile noi plantate (o cultură deja în pământ rămâne validă), construcțiile noi (plus
+  obiectivele cerute pentru coteț, hambar și seră), animalele (plus clădirea potrivită), undița, extinderea
+  casei și Heart Island în lumile noi.
+- XP-ul (lume și abilități) doar crește, cu cel mult 300 pe scriere. Abilitățile se scriu doar de jucătorul lor.
+  Obiectivele nu pot fi „ne-terminate”, iar recompensa nu se poate revendica de două ori. Animalele nu se șterg
+  și nu își schimbă tipul. Terenul curățat nu se poate „re-umple”.
+- `state/world.start` se poate pune doar la crearea lumii (în primele 10 minute) și nu se mai schimbă.
+- Limită cunoscută: fără Cloud Functions (planul Blaze, cu costuri), un client modificat poate încă scrie XP
+  sau obiecte în limitele de mai sus. Regulile opresc salturile mari, conținutul blocat și duplicările.
 - Orice altă secțiune din `state/` e respinsă: un sistem nou își adaugă propriile reguli.
+
+Nivelurile din reguli (culturi și construcții) sunt copiate din `CROP_LEVELS` (`catalog.ts`) și `BUILDABLES`
+(`content.ts`). Dacă schimbi un nivel acolo, actualizează-l și în `database.rules.json`, apoi rulează testele.
 
 Tranzacțiile trec prin `GameNetwork.transactWorldState`. Când nu e nimic de schimbat, valoarea curentă e
 rescrisă în loc ca tranzacția să fie anulată, așa că serverul are mereu ultimul cuvânt, chiar dacă cache-ul
@@ -282,7 +366,8 @@ intrare (`world/spawn.ts`): dacă nu sunt pe un loc accesibil, jucătorul apare 
 
 **Previzualizare grafică (doar în dezvoltare):** `npm run dev`, apoi `http://localhost:5173/?preview`, fără
 Firebase. Parametri: `x`, `y` (tile), `hour` (0–24), `rain` (0–1), `partner=1`, `island=1`, `rich=1` (rucsac
-plin de materiale și semințe), `hud=0`. Economia rulează local, în memorie. Exemplu:
+plin de materiale și semințe), `wild=1` (o lume nouă, pornită de la zero), `level=N` (nivelul lumii),
+`house=2` (casa extinsă, cu `wild=1`), `hud=0`. Economia rulează local, în memorie. Exemplu:
 `/?preview&hour=21&x=137&y=72` arată satul seara. Ruta nu există în build-ul de producție.
 
 Obiectele statice noi (bancuri de lucru, țarcuri, clădiri) se adaugă în `world/objectCatalog.ts` (dimensiune,

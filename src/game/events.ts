@@ -27,6 +27,18 @@ export const GameEvent = {
   /** UI → game: the on-screen "use tool" / "interact" buttons (no payload). */
   UseTool: 'use-tool',
   Interact: 'interact',
+  /** economy → UI: the world reached a new level (payload: { level }). */
+  LevelUp: 'level-up',
+  /** economy → UI: an objective was completed (payload: { id }). */
+  QuestDone: 'quest-done',
+  /** game ↔ UI: build mode state (payload: BuildModeEvent | null). */
+  BuildMode: 'build-mode',
+  /** UI → game: build mode buttons (payload: 'rotate' | 'place' | 'pickup' | 'stop'). */
+  BuildAction: 'build-action',
+  /** UI → game: start build mode with this item (payload: string | null). */
+  StartBuild: 'start-build',
+  /** game → UI: fishing state (payload: FishingEvent | null). */
+  Fishing: 'fishing',
   /** UI → game: a panel is open, so keyboard input should not move the player (payload: boolean). */
   UiBusy: 'ui-busy',
 } as const;
@@ -35,10 +47,29 @@ export interface PromptEvent {
   label: string;
 }
 
+export interface BuildModeEvent {
+  item: string | null;
+  valid: boolean;
+  reason?: string;
+  /** Picking a placed build back up is possible here. */
+  pickup?: string | null;
+  rotatable: boolean;
+  /** How many of the item are left in the bag. */
+  count: number;
+}
+
+export interface FishingEvent {
+  state: 'waiting' | 'bite' | 'caught' | 'missed';
+}
+
 export type PanelEvent =
   | { panel: 'inventory' }
+  | { panel: 'journal' }
+  | { panel: 'house' }
+  | { panel: 'build' }
+  | { panel: 'progress' }
   | { panel: 'shop'; shop: 'general' | 'flowers' }
-  | { panel: 'chest'; chest: 'home' | 'farm' }
+  | { panel: 'chest'; chest: string }
   | { panel: 'ship' };
 
 export interface MinimapMarker {

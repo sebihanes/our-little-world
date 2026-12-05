@@ -60,11 +60,12 @@ export interface Interactable {
   x: number;
   y: number;
   label: string;
-  chest?: 'home' | 'farm';
+  chest?: string;
   shop?: 'general' | 'flowers';
 }
 
 export interface WorldMap {
+  variant: WorldVariant;
   width: number;
   height: number;
   tile: number;
@@ -87,11 +88,28 @@ export interface WorldMap {
 
 export const WORLD_SEED = 20261205;
 
-let cached: WorldMap | null = null;
+/**
+ * 'classic' = worlds created before the start-from-scratch update (finished cottage, farm and
+ * garden); 'wild' = new worlds: wild land, a tiny cabin, everything else is built by the couple.
+ */
+export type WorldVariant = 'classic' | 'wild';
 
-export function getWorldMap(): WorldMap {
-  if (!cached) cached = generate();
-  return cached;
+const cached = new Map<WorldVariant, WorldMap>();
+let currentVariant: WorldVariant = 'classic';
+
+/** Chooses which map the next game uses (set before the game boots). */
+export function setWorldVariant(v: WorldVariant): void {
+  currentVariant = v;
+}
+
+export function getWorldVariant(): WorldVariant {
+  return currentVariant;
+}
+
+export function getWorldMap(variant: WorldVariant = currentVariant): WorldMap {
+  let map = cached.get(variant);
+  if (!map) cached.set(variant, (map = generate(variant)));
+  return map;
 }
 
 export function getSpawnPoint(slot: 0 | 1): { x: number; y: number } {
@@ -136,12 +154,13 @@ export function objectColliders(o: PlacedObject): Rect[] {
   });
 }
 
-function generate(): WorldMap {
+function generate(variant: WorldVariant): WorldMap {
   const width = OVERWORLD_W + 54;
   const height = OVERWORLD_H;
   const b = new MapBuilder(width, height, WORLD_SEED);
-  const over = buildOverworld(b);
-  const inside = buildInteriors(b, OVERWORLD_W + 8);
+  const wild = variant === 'wild';
+  const over = buildOverworld(b, wild);
+  const inside = buildInteriors(b, OVERWORLD_W + 8, wild);
 
   const blocked = new Uint8Array(width * height);
   for (let y = 0; y < height; y++) {
@@ -197,6 +216,7 @@ function generate(): WorldMap {
   }
 
   return {
+    variant,
     width,
     height,
     tile: TILE,

@@ -8,24 +8,27 @@ import {
   unlockAudio,
 } from "../../game/audio/sfx";
 import {
-  CHESTS,
+  chestName,
   CROP_BY_ID,
   ITEMS,
   itemName,
   MAX_ENERGY,
   MAX_TOOL_LEVEL,
   RECIPES,
+  ROD,
   SHOPS,
   TOOL_LEVEL_NAMES,
   TOOL_NAMES,
   TOOL_UPGRADES,
   TOOLS,
   type ChestId,
+  type RecipeCategory,
   type ShopId,
   type ToolId,
 } from "../../game/economy/catalog";
 import {
   HOTBAR_ITEM_SLOTS,
+  HOTBAR_TOOLS,
   type Economy,
   type ToastEvent,
 } from "../../game/economy/Economy";
@@ -35,11 +38,29 @@ import {
   type PanelEvent,
   type PromptEvent,
 } from "../../game/events";
+import {
+  ANIMALS,
+  BUILDABLE_BY_ID,
+  SAPLING_PRICES,
+  type AnimalKind,
+} from "../../game/economy/content";
+import { QUEST_BY_ID } from "../../game/economy/progression";
+import {
+  BuildModeBar,
+  BuildPanel,
+  FishingIndicator,
+  HousePanel,
+  JournalPanel,
+  LevelUpBanner,
+  ProgressPanel,
+  QuestTracker,
+  WorldBadge,
+} from "./ProgressHud";
 
 // ------------------------------------------------------------------ helpers
 
 const urlCache = new Map<string, string>();
-function itemIcon(id: string): string {
+export function itemIcon(id: string): string {
   let u = urlCache.get(id);
   if (!u) urlCache.set(id, (u = drawItemIcon(id).toDataURL()));
   return u;
@@ -52,7 +73,7 @@ function toolIcon(tool: ToolId, level: number): string {
 }
 
 /** Re-renders whenever the economy changes, plus once a second for energy regeneration. */
-function useEconomy(eco: Economy): number {
+export function useEconomy(eco: Economy): number {
   const v = useSyncExternalStore(
     (cb) => eco.subscribe(cb),
     () => eco.getVersion(),
@@ -65,7 +86,7 @@ function useEconomy(eco: Economy): number {
   return v * 100000 + tick;
 }
 
-function Icon({ src, size = 32 }: { src: string; size?: number }) {
+export function Icon({ src, size = 32 }: { src: string; size?: number }) {
   return (
     <img
       src={src}
@@ -78,7 +99,7 @@ function Icon({ src, size = 32 }: { src: string; size?: number }) {
   );
 }
 
-function Coins({ n }: { n: number }) {
+export function Coins({ n }: { n: number }) {
   return (
     <span className="coins">
       <span className="coin-dot" aria-hidden />
@@ -87,7 +108,7 @@ function Coins({ n }: { n: number }) {
   );
 }
 
-const stop = (e: React.PointerEvent) => e.stopPropagation();
+export const stop = (e: React.PointerEvent) => e.stopPropagation();
 
 // ------------------------------------------------------------------ status bar
 
@@ -135,6 +156,28 @@ export function FarmStatus({ economy }: { economy: Economy }) {
         </button>
         <button
           className="icon-btn"
+          title="Build (B)"
+          onClick={() =>
+            gameEvents.emit(GameEvent.OpenPanel, {
+              panel: "build",
+            } satisfies PanelEvent)
+          }
+        >
+          🔨
+        </button>
+        <button
+          className="icon-btn"
+          title="Journal (J)"
+          onClick={() =>
+            gameEvents.emit(GameEvent.OpenPanel, {
+              panel: "journal",
+            } satisfies PanelEvent)
+          }
+        >
+          📖
+        </button>
+        <button
+          className="icon-btn"
           title={muted ? "Sound on" : "Sound off"}
           onClick={() => setMuted(!muted)}
         >
@@ -150,12 +193,19 @@ export function FarmStatus({ economy }: { economy: Economy }) {
 export function Hotbar({ economy }: { economy: Economy }) {
   useEconomy(economy);
   const slots = [
-    ...TOOLS.map((t) => ({
-      key: t,
-      icon: toolIcon(t, economy.toolLevel(t)),
-      label: `${TOOL_LEVEL_NAMES[economy.toolLevel(t)]} ${TOOL_NAMES[t]}`,
-      count: 0,
-    })),
+    ...HOTBAR_TOOLS.map((t) =>
+      t === "rod" && !economy.hasRod
+        ? { key: t, icon: "", label: "Fishing rod (buy one at world level 2)", count: 0 }
+        : {
+            key: t,
+            icon: toolIcon(t, t === "rod" ? 1 : economy.toolLevel(t)),
+            label:
+              t === "rod"
+                ? TOOL_NAMES.rod
+                : `${TOOL_LEVEL_NAMES[economy.toolLevel(t)]} ${TOOL_NAMES[t]}`,
+            count: 0,
+          },
+    ),
     ...economy.itemSlots.slice(0, HOTBAR_ITEM_SLOTS).map((id, i) => {
       const n = id ? economy.count(id) : 0;
       return {
@@ -177,7 +227,7 @@ export function Hotbar({ economy }: { economy: Economy }) {
         <button
           key={s.key}
           className={`hotbar__slot${economy.slot === i ? " hotbar__slot--active" : ""}`}
-          title={`${s.label} (${i + 1})`}
+          title={`${s.label} (${(i + 1) % 10})`}
           onClick={() => {
             unlockAudio();
             play("click");
@@ -186,7 +236,7 @@ export function Hotbar({ economy }: { economy: Economy }) {
         >
           {s.icon && <Icon src={s.icon} />}
           {s.count > 0 && <span className="hotbar__count">{s.count}</span>}
-          <kbd className="hotbar__key">{i + 1}</kbd>
+          <kbd className="hotbar__key">{(i + 1) % 10}</kbd>
         </button>
       ))}
     </div>
@@ -268,12 +318,14 @@ export function Toasts() {
 
 // ------------------------------------------------------------------ panels
 
+const TOGGLE_PANELS = new Set<string>(["inventory", "journal", "build"]);
+
 export function FarmPanels({ economy }: { economy: Economy }) {
   const [panel, setPanel] = useState<PanelEvent | null>(null);
   useEffect(() => {
     const on = (p: PanelEvent) =>
       setPanel((cur) =>
-        cur && cur.panel === p.panel && p.panel === "inventory" ? null : p,
+        cur && cur.panel === p.panel && TOGGLE_PANELS.has(p.panel) ? null : p,
       );
     gameEvents.on(GameEvent.OpenPanel, on);
     return () => {
@@ -287,7 +339,9 @@ export function FarmPanels({ economy }: { economy: Economy }) {
       if (
         e.key === "Escape" ||
         (panel.panel === "inventory" &&
-          (e.key === "i" || e.key === "I" || e.key === "Tab"))
+          (e.key === "i" || e.key === "I" || e.key === "Tab")) ||
+        (panel.panel === "journal" && (e.key === "j" || e.key === "J")) ||
+        (panel.panel === "build" && (e.key === "b" || e.key === "B"))
       ) {
         e.preventDefault();
         setPanel(null);
@@ -320,12 +374,24 @@ export function FarmPanels({ economy }: { economy: Economy }) {
         {panel.panel === "chest" && (
           <ChestPanel economy={economy} chest={panel.chest} onClose={close} />
         )}
+        {panel.panel === "journal" && (
+          <JournalPanel economy={economy} onClose={close} />
+        )}
+        {panel.panel === "progress" && (
+          <ProgressPanel economy={economy} onClose={close} />
+        )}
+        {panel.panel === "build" && (
+          <BuildPanel economy={economy} onClose={close} />
+        )}
+        {panel.panel === "house" && (
+          <HousePanel economy={economy} onClose={close} />
+        )}
       </div>
     </div>
   );
 }
 
-function PanelHeader({
+export function PanelHeader({
   title,
   onClose,
   economy,
@@ -348,7 +414,7 @@ function PanelHeader({
   );
 }
 
-function Tabs<T extends string>({
+export function Tabs<T extends string>({
   value,
   options,
   onChange,
@@ -375,7 +441,7 @@ function Tabs<T extends string>({
   );
 }
 
-function bagItems(economy: Economy): Array<[string, number]> {
+export function bagItems(economy: Economy): Array<[string, number]> {
   const order = Object.keys(ITEMS);
   return Object.entries(economy.inventory.items ?? {})
     .filter(([id, n]) => n > 0 && ITEMS[id])
@@ -383,7 +449,7 @@ function bagItems(economy: Economy): Array<[string, number]> {
 }
 
 /** Runs an async economy action once at a time and plays a sound on success. */
-function useAction() {
+export function useAction() {
   const [busy, setBusy] = useState(false);
   const run = (
     fn: () => Promise<boolean>,
@@ -407,7 +473,7 @@ function InventoryPanel({
 }) {
   useEconomy(economy);
   const [tab, setTab] = useState<"bag" | "craft">("bag");
-  const { busy, run } = useAction();
+  const { busy } = useAction();
   const items = bagItems(economy);
   return (
     <>
@@ -439,6 +505,12 @@ function InventoryPanel({
                 <span>{TOOL_LEVEL_NAMES[economy.toolLevel(t)]}</span>
               </div>
             ))}
+            {economy.hasRod && (
+              <div className="tool-chip" title={TOOL_NAMES.rod}>
+                <Icon src={toolIcon("rod", 1)} />
+                <span>Rod</span>
+              </div>
+            )}
           </div>
           {items.length === 0 ? (
             <p className="panel__empty">Your bag is empty.</p>
@@ -447,6 +519,7 @@ function InventoryPanel({
               {items.map(([id, n]) => {
                 const def = ITEMS[id];
                 const usable = economy.isUsable(id);
+                const buildable = !!BUILDABLE_BY_ID[id];
                 return (
                   <button
                     key={id}
@@ -457,15 +530,18 @@ function InventoryPanel({
                       if (usable) {
                         economy.equip(id);
                         play("click");
+                      } else if (buildable) {
+                        onClose();
+                        gameEvents.emit(GameEvent.StartBuild, id);
                       }
                     }}
                   >
                     <Icon src={itemIcon(id)} />
                     <span className="item-cell__count">{n}</span>
                     <span className="item-cell__name">{def.name}</span>
-                    {usable && (
+                    {(usable || buildable) && (
                       <span className="item-cell__hint">
-                        {def.kind === "food" ? "eat" : "equip"}
+                        {buildable ? "place" : def.kind === "food" ? "eat" : "equip"}
                       </span>
                     )}
                   </button>
@@ -474,54 +550,96 @@ function InventoryPanel({
             </div>
           )}
           <p className="panel__foot">
-            Tap a seed, food or sprinkler to put it in your hotbar. Food is
-            eaten with the use button.
+            Tap a seed, food or sprinkler to put it in your hotbar (food is
+            eaten with the use button). Tap furniture or a building to place it.
           </p>
         </>
       ) : (
-        <div className="recipe-list">
-          {RECIPES.map((r) => {
-            const ok = economy.canCraft(r.id);
-            return (
-              <div
-                key={r.id}
-                className={`recipe${ok ? "" : " recipe--locked"}`}
-              >
-                <Icon src={itemIcon(r.makes)} />
-                <div className="recipe__body">
-                  <strong>
-                    {itemName(r.makes)}
-                    {r.count > 1 ? ` ×${r.count}` : ""}
-                  </strong>
-                  <span className="recipe__desc">
-                    {ITEMS[r.makes].description}
-                  </span>
-                  <div className="recipe__needs">
-                    {Object.entries(r.needs).map(([id, n]) => (
-                      <span
-                        key={id}
-                        className={
-                          economy.count(id) >= n ? "need need--ok" : "need"
-                        }
-                      >
-                        <Icon src={itemIcon(id)} size={16} />{" "}
-                        {economy.count(id)}/{n}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <button
-                  className="btn-small"
-                  disabled={!ok || busy}
-                  onClick={() => run(() => economy.craft(r.id), "craft")}
-                >
-                  Craft
-                </button>
-              </div>
-            );
-          })}
-        </div>
+        <CraftList economy={economy} />
       )}
+    </>
+  );
+}
+
+const CRAFT_TABS: Array<[RecipeCategory | "all", string]> = [
+  ["basics", "Basics"],
+  ["farm", "Farm"],
+  ["furniture", "Furniture"],
+  ["decor", "Decor"],
+  ["buildings", "Buildings"],
+  ["cooking", "Cooking"],
+  ["gifts", "Gifts"],
+];
+
+function CraftList({ economy }: { economy: Economy }) {
+  const [cat, setCat] = useState<RecipeCategory | "all">("basics");
+  const { busy, run } = useAction();
+  const list = RECIPES.filter((r) => r.cat === cat).sort(
+    (a, b) => a.level - b.level,
+  );
+  return (
+    <>
+      <div className="subtabs">
+        <Tabs value={cat} onChange={setCat} options={CRAFT_TABS} />
+      </div>
+      <div className="recipe-list">
+        {list.map((r) => {
+          const lock = economy.recipeLock(r.id);
+          const ok = economy.canCraft(r.id);
+          return (
+            <div
+              key={r.id}
+              className={`recipe${ok ? "" : " recipe--locked"}${lock ? " recipe--sealed" : ""}`}
+            >
+              <span className={lock ? "preview preview--locked" : "preview"}>
+                <Icon src={itemIcon(r.makes)} />
+              </span>
+              <div className="recipe__body">
+                <strong>
+                  {itemName(r.makes)}
+                  {r.count > 1 ? ` ×${r.count}` : ""}
+                  {lock && <span className="lock-tag">🔒 {lock}</span>}
+                </strong>
+                <span className="recipe__desc">
+                  {ITEMS[r.makes].description}
+                  {r.quest && !economy.quests[r.quest]?.done
+                    ? ` Objective first: “${QUEST_BY_ID[r.quest]?.title}”.`
+                    : ""}
+                </span>
+                <div className="recipe__needs">
+                  {Object.entries(r.needs).map(([id, n]) => (
+                    <span
+                      key={id}
+                      className={
+                        economy.count(id) >= n ? "need need--ok" : "need"
+                      }
+                    >
+                      <Icon src={itemIcon(id)} size={16} />{" "}
+                      {economy.count(id)}/{n}
+                    </span>
+                  ))}
+                  {r.coins ? (
+                    <span
+                      className={
+                        economy.coins >= r.coins ? "need need--ok" : "need"
+                      }
+                    >
+                      <Coins n={r.coins} />
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <button
+                className="btn-small"
+                disabled={!ok || busy}
+                onClick={() => run(() => economy.craft(r.id), "craft")}
+              >
+                {r.skill === "cooking" ? "Cook" : "Craft"}
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </>
   );
 }
@@ -602,6 +720,8 @@ function ShipPanel({
   );
 }
 
+type ShopTab = "buy" | "saplings" | "animals" | "sell" | "upgrade";
+
 function ShopPanel({
   economy,
   shop,
@@ -613,14 +733,23 @@ function ShopPanel({
 }) {
   useEconomy(economy);
   const def = SHOPS[shop];
-  const [tab, setTab] = useState<"buy" | "sell" | "upgrade">("buy");
+  const [tab, setTab] = useState<ShopTab>("buy");
   const [qty, setQty] = useState<Record<string, number>>({});
   const { busy, run } = useAction();
-  const options: Array<["buy" | "sell" | "upgrade", string]> = [
-    ["buy", "Seeds"],
-    ["sell", "Sell"],
-  ];
+  const level = economy.worldLevel;
+  const options: Array<[ShopTab, string]> = [["buy", "Seeds"]];
+  if (def.saplings.length) options.push(["saplings", "Saplings"]);
+  if (def.animals) options.push(["animals", "Animals"]);
+  options.push(["sell", "Sell"]);
   if (def.upgrades) options.push(["upgrade", "Tools"]);
+  // the shop grows with the world: show what's on sale now and the next few unlocks
+  const seeds = def.seeds
+    .map((id) => CROP_BY_ID[id])
+    .sort((a, b) => (a.level ?? 1) - (b.level ?? 1));
+  const open = seeds.filter((c) => (c.level ?? 1) <= level);
+  const nextLevels = [...new Set(seeds.map((c) => c.level ?? 1).filter((l) => l > level))].slice(0, 2);
+  const soon = seeds.filter((c) => nextLevels.includes(c.level ?? 1));
+  const hidden = seeds.length - open.length - soon.length;
   return (
     <>
       <PanelHeader
@@ -631,46 +760,26 @@ function ShopPanel({
       />
       {tab === "buy" && (
         <div className="trade-list">
-          {def.seeds.map((cropId) => {
-            const c = CROP_BY_ID[cropId];
-            const seed = `seed_${cropId}`;
+          {open.map((c) => {
+            const seed = `seed_${c.id}`;
             const q = qty[seed] ?? 1;
             const cost = c.seedPrice * q;
-            const regrow = c.regrowMin
-              ? ` · regrows every ${c.regrowMin} min`
-              : "";
+            const regrow = c.regrowMin ? ` · regrows every ${c.regrowMin} min` : "";
             return (
-              <div key={cropId} className="trade-row">
+              <div key={c.id} className="trade-row">
                 <Icon src={itemIcon(seed)} />
                 <span className="trade-row__name">
                   {c.name}
                   <small>
                     {c.growMin} min{regrow} · sells {c.sellPrice}
                     {c.yield[1] > 1 ? ` ×${c.yield[0]}–${c.yield[1]}` : ""}
+                    {c.greenhouse ? " · greenhouse only" : ""}
                   </small>
                 </span>
                 <div className="qty">
-                  <button
-                    onClick={() =>
-                      setQty({
-                        ...qty,
-                        [seed]: Math.max(1, q - (q > 5 ? 5 : 1)),
-                      })
-                    }
-                  >
-                    −
-                  </button>
+                  <button onClick={() => setQty({ ...qty, [seed]: Math.max(1, q - (q > 5 ? 5 : 1)) })}>−</button>
                   <span>{q}</span>
-                  <button
-                    onClick={() =>
-                      setQty({
-                        ...qty,
-                        [seed]: Math.min(99, q + (q >= 5 ? 5 : 1)),
-                      })
-                    }
-                  >
-                    +
-                  </button>
+                  <button onClick={() => setQty({ ...qty, [seed]: Math.min(99, q + (q >= 5 ? 5 : 1)) })}>+</button>
                 </div>
                 <button
                   className="btn-small"
@@ -682,44 +791,123 @@ function ShopPanel({
               </div>
             );
           })}
+          {soon.map((c) => (
+            <LockedRow
+              key={c.id}
+              icon={itemIcon(c.id)}
+              name={`${c.name} seeds`}
+              detail={`${c.growMin} min · sells ${c.sellPrice}${c.greenhouse ? " · greenhouse only" : ""}`}
+              lock={`World level ${c.level}`}
+              price={c.seedPrice}
+            />
+          ))}
+          {hidden > 0 && (
+            <p className="panel__foot">
+              {hidden} more kinds of seeds arrive as your world grows.
+            </p>
+          )}
+        </div>
+      )}
+      {tab === "saplings" && (
+        <div className="trade-list">
+          {def.saplings.map((id) => {
+            const b = BUILDABLE_BY_ID[id];
+            const price = SAPLING_PRICES[id];
+            if (b.level > level)
+              return (
+                <LockedRow key={id} icon={itemIcon(id)} name={b.name} detail={b.description} lock={`World level ${b.level}`} price={price} />
+              );
+            return (
+              <div key={id} className="trade-row">
+                <Icon src={itemIcon(id)} />
+                <span className="trade-row__name">
+                  {b.name}
+                  <small>{b.description} Plant it with build mode (B).</small>
+                </span>
+                <button className="btn-small" disabled={busy || economy.coins < price} onClick={() => run(() => economy.buySapling(id), "coin")}>
+                  <Coins n={price} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {tab === "animals" && (
+        <div className="trade-list">
+          {(Object.keys(ANIMALS) as AnimalKind[]).map((k) => {
+            const a = ANIMALS[k];
+            const lock = economy.animalLock(k);
+            const home = a.home === "coop" ? "Chicken Coop" : "Barn";
+            if (lock)
+              return (
+                <LockedRow
+                  key={k}
+                  icon={itemIcon(a.produce)}
+                  name={a.name}
+                  detail={`Lives in a ${home}. Gives ${itemName(a.produce).toLowerCase()} every ${a.everyMin} min.`}
+                  lock={lock}
+                  price={a.price}
+                />
+              );
+            return (
+              <div key={k} className="trade-row">
+                <Icon src={itemIcon(a.produce)} />
+                <span className="trade-row__name">
+                  {a.name}
+                  <small>
+                    Moves into your {home}. Gives {itemName(a.produce).toLowerCase()} every {a.everyMin} min.
+                  </small>
+                </span>
+                <button className="btn-small" disabled={busy || economy.coins < a.price} onClick={() => run(() => economy.buyAnimal(k), "coin")}>
+                  <Coins n={a.price} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
       {tab === "sell" && <SellList economy={economy} />}
       {tab === "upgrade" && (
         <div className="trade-list">
+          {economy.hasRod ? null : level < ROD.level ? (
+            <LockedRow icon={toolIcon("rod", 1)} name={TOOL_NAMES.rod} detail="Catch fish in the lake, rivers, the sea and ponds." lock={`World level ${ROD.level}`} price={ROD.coins} />
+          ) : (
+            <div className="trade-row">
+              <Icon src={toolIcon("rod", 1)} />
+              <span className="trade-row__name">
+                {TOOL_NAMES.rod}
+                <small>Catch fish in the lake, rivers, the sea and ponds.</small>
+              </span>
+              <button className="btn-small" disabled={busy || economy.coins < ROD.coins} onClick={() => run(() => economy.buyRod(), "upgrade")}>
+                <Coins n={ROD.coins} />
+              </button>
+            </div>
+          )}
           {TOOLS.map((t) => {
-            const level = economy.toolLevel(t);
-            if (level >= MAX_TOOL_LEVEL) {
+            const lv = economy.toolLevel(t);
+            if (lv >= MAX_TOOL_LEVEL) {
               return (
                 <div key={t} className="trade-row">
-                  <Icon src={toolIcon(t, level)} />
+                  <Icon src={toolIcon(t, lv)} />
                   <span className="trade-row__name">
-                    {TOOL_LEVEL_NAMES[level]} {TOOL_NAMES[t]}
+                    {TOOL_LEVEL_NAMES[lv]} {TOOL_NAMES[t]}
                     <small>Fully upgraded!</small>
                   </span>
                 </div>
               );
             }
-            const cost = TOOL_UPGRADES[level + 1];
-            const hasItems = Object.entries(cost.items).every(
-              ([id, n]) => economy.count(id) >= n,
-            );
+            const cost = TOOL_UPGRADES[lv + 1];
+            const hasItems = Object.entries(cost.items).every(([id, n]) => economy.count(id) >= n);
             return (
               <div key={t} className="trade-row">
-                <Icon src={toolIcon(t, level + 1)} />
+                <Icon src={toolIcon(t, lv + 1)} />
                 <span className="trade-row__name">
-                  {TOOL_LEVEL_NAMES[level + 1]} {TOOL_NAMES[t]}
-                  <small>{upgradePerk(t, level + 1)}</small>
+                  {TOOL_LEVEL_NAMES[lv + 1]} {TOOL_NAMES[t]}
+                  <small>{upgradePerk(t, lv + 1)}</small>
                   <span className="recipe__needs">
                     {Object.entries(cost.items).map(([id, n]) => (
-                      <span
-                        key={id}
-                        className={
-                          economy.count(id) >= n ? "need need--ok" : "need"
-                        }
-                      >
-                        <Icon src={itemIcon(id)} size={16} />{" "}
-                        {economy.count(id)}/{n}
+                      <span key={id} className={economy.count(id) >= n ? "need need--ok" : "need"}>
+                        <Icon src={itemIcon(id)} size={16} /> {economy.count(id)}/{n}
                       </span>
                     ))}
                   </span>
@@ -737,6 +925,35 @@ function ShopPanel({
         </div>
       )}
     </>
+  );
+}
+
+/** Something not for sale yet: what it is, what it will cost and what unlocks it. */
+export function LockedRow({
+  icon,
+  name,
+  detail,
+  lock,
+  price,
+}: {
+  icon: string;
+  name: string;
+  detail: string;
+  lock: string;
+  price?: number;
+}) {
+  return (
+    <div className="trade-row trade-row--locked">
+      <span className="preview preview--locked">
+        <Icon src={icon} />
+      </span>
+      <span className="trade-row__name">
+        {name}
+        <small>{detail}</small>
+        <span className="lock-tag">🔒 {lock}</span>
+      </span>
+      {price !== undefined && <Coins n={price} />}
+    </div>
   );
 }
 
@@ -774,7 +991,7 @@ function ChestPanel({
   );
   return (
     <>
-      <PanelHeader title={CHESTS[chest]} onClose={onClose} economy={economy} />
+      <PanelHeader title={chestName(chest)} onClose={onClose} economy={economy} />
       <p className="panel__lead">
         Shared by both of you. Tap an item to move it.
       </p>
@@ -825,7 +1042,12 @@ export function FarmHud({ economy }: { economy: Economy }) {
   return (
     <>
       <FarmStatus economy={economy} />
+      <WorldBadge economy={economy} />
+      <QuestTracker economy={economy} />
       <Hotbar economy={economy} />
+      <BuildModeBar />
+      <FishingIndicator />
+      <LevelUpBanner />
       <ActionButtons />
       <Toasts />
       <FarmPanels economy={economy} />

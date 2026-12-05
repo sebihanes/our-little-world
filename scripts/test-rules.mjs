@@ -362,6 +362,132 @@ await expectDenied('resource ids must be well-formed', () => set(ref(owner.db, p
 await expectDenied('a resource cannot be blocked for days', () => set(ref(owner.db, path('state/nodes/r_1_1')), { until: Date.now() + 5 * 24 * 3600000 }));
 await expectDenied('unknown state sections are rejected', () => set(ref(owner.db, path('state/cheats')), { coins: 1e9 }));
 await expectDenied('stranger cannot read inventories', () => get(ref(stranger.db, inv(owner))));
+
+console.log('\nProgression: levels, objectives and unlocks');
+const xpPath = path('state/progress/world');
+const addXp = (db, n) => tx(db, xpPath, (cur) => ({ xp: (cur?.xp ?? 0) + n }));
+await expectDenied('a level-2 crop cannot be planted at world level 1', async () => {
+  await set(ref(owner.db, plot('60_80')), { t: Date.now() });
+  await update(ref(owner.db, plot('60_80')), { c: 'radish', p: Date.now(), g: 0, u: Date.now(), h: 0 });
+});
+await expectDenied('the fishing rod needs world level 2', () => set(ref(owner.db, `${inv(owner)}/tools/rod`), 1));
+await expectOk('world XP grows through small transactions', async () => {
+  const r = await addXp(partner.db, 250);
+  if (!r.committed || r.snapshot.val().xp !== 250) throw new Error(JSON.stringify(r.snapshot.val()));
+});
+await expectDenied('world XP cannot jump by more than 300 at once', () => set(ref(owner.db, `${xpPath}/xp`), 900));
+await expectDenied('world XP cannot go down', () => set(ref(owner.db, `${xpPath}/xp`), 10));
+await expectDenied('stranger cannot add world XP', () => set(ref(stranger.db, `${xpPath}/xp`), 300));
+await expectOk('at world level 2 the radish can be planted', () =>
+  update(ref(owner.db, plot('60_80')), { c: 'radish', p: Date.now(), g: 0, u: Date.now(), h: 0 }),
+);
+await expectOk('at world level 2 the fishing rod can be bought', () => set(ref(owner.db, `${inv(owner)}/tools/rod`), 1));
+await expectDenied('there is only one kind of rod', () => set(ref(owner.db, `${inv(owner)}/tools/rod`), 2));
+await expectOk('each player levels their own skills', () => set(ref(owner.db, path(`state/progress/players/${owner.uid}/skills/farming`)), 120));
+await expectDenied("a player cannot write the partner's skills", () =>
+  set(ref(owner.db, path(`state/progress/players/${partner.uid}/skills/farming`)), 100),
+);
+await expectDenied('unknown skills are rejected', () => set(ref(owner.db, path(`state/progress/players/${owner.uid}/skills/hacking`)), 10));
+await expectDenied('skill XP cannot jump either', () => set(ref(owner.db, path(`state/progress/players/${owner.uid}/skills/farming`)), 2000));
+await expectOk('visited places are remembered per player', () => set(ref(owner.db, path(`state/progress/players/${owner.uid}/seen/4`)), true));
+await expectOk('camel-case items (crafted buildings) fit in the bag', () => set(ref(owner.db, `${inv(owner)}/items/shippingBin`), 1));
+
+const quest = (q) => path(`state/quests/${q}`);
+await expectOk('objective progress is shared', () => tx(partner.db, quest('wood'), (cur) => ({ ...(cur ?? {}), n: 10, done: true })));
+await expectDenied('a reward cannot be claimed before the objective is done', () => set(ref(owner.db, quest('fish')), { n: 1, done: false, claimed: true }));
+await expectDenied('a finished objective cannot be undone', () => set(ref(owner.db, quest('wood')), { n: 10, done: false }));
+await expectDenied('objective progress cannot go backwards', () => update(ref(owner.db, quest('wood')), { n: 2 }));
+await expectOk('both claim the same reward at once: only one gets it', async () => {
+  const claim = (db) => tx(db, quest('wood'), (cur) => (cur?.done && !cur.claimed ? { ...cur, claimed: true } : undefined));
+  const [a, b] = await Promise.all([claim(owner.db), claim(partner.db)]);
+  if ([a, b].filter((r) => r.committed).length !== 1) throw new Error('reward claimed twice');
+});
+await expectDenied('a claimed reward cannot be reset to claim it again', () => update(ref(owner.db, quest('wood')), { claimed: false }));
+
+const builds = path('state/build');
+const place = (db, id, o, by) => tx(db, builds, (cur) => (cur?.[id] ? undefined : { ...(cur ?? {}), [id]: { o, r: 0, by, at: Date.now() } }));
+await expectOk('a chest can be built at world level 1', async () => {
+  const r = await place(owner.db, 'b_66_74', 'chest', owner.uid);
+  if (!r.committed) throw new Error('not placed');
+});
+await expectOk('both build on the same tile at once: only one build lands', async () => {
+  const [a, b] = await Promise.all([place(owner.db, 'b_60_70', 'fence', owner.uid), place(partner.db, 'b_60_70', 'woodPath', partner.uid)]);
+  if ([a, b].filter((r) => r.committed).length !== 1) throw new Error('two builds on one tile');
+});
+await expectDenied('a table needs world level 3', () => set(ref(owner.db, `${builds}/b_62_70`), { o: 'table', r: 0, by: owner.uid, at: Date.now() }));
+await expectDenied('unknown objects cannot be built', () => set(ref(owner.db, `${builds}/b_62_70`), { o: 'castle', r: 0, by: owner.uid, at: Date.now() }));
+await expectDenied("a build cannot be signed with the partner's name", () =>
+  set(ref(owner.db, `${builds}/b_62_70`), { o: 'chest', r: 0, by: partner.uid, at: Date.now() }),
+);
+await expectDenied('build ids must be tile coordinates', () => set(ref(owner.db, `${builds}/home`), { o: 'chest', r: 0, by: owner.uid, at: Date.now() }));
+await expectOk('a built chest gets its own shared storage', () => set(ref(partner.db, path('state/chests/b_66_74/wood')), 4));
+await expectOk('world level 5 after a few more XP writes', async () => {
+  await addXp(owner.db, 300);
+  await addXp(partner.db, 300);
+  const xp = (await get(ref(owner.db, `${xpPath}/xp`))).val();
+  if (xp < 760) throw new Error(`xp ${xp}`);
+});
+await expectDenied('the coop also needs the "first chest" objective', () =>
+  set(ref(owner.db, `${builds}/b_70_60`), { o: 'coop', r: 0, by: owner.uid, at: Date.now() }),
+);
+await expectOk('with the objective done the coop can be built', async () => {
+  await set(ref(owner.db, quest('chest')), { n: 1, done: true });
+  await set(ref(owner.db, `${builds}/b_70_60`), { o: 'coop', r: 0, by: owner.uid, at: Date.now() });
+});
+await expectOk('a chicken moves into the coop at world level 5', () =>
+  set(ref(partner.db, path('state/animals/achick1')), { k: 'chicken', h: 'b_70_60', at: Date.now(), c: Date.now() }),
+);
+await expectDenied('a cow needs world level 8 (and a barn)', () =>
+  set(ref(partner.db, path('state/animals/acow01')), { k: 'cow', h: 'b_70_60', at: Date.now(), c: Date.now() }),
+);
+await expectDenied('a chicken cannot live in a chest', () =>
+  set(ref(partner.db, path('state/animals/achick2')), { k: 'chicken', h: 'b_66_74', at: Date.now(), c: Date.now() }),
+);
+await expectDenied('an animal cannot change kind', () => update(ref(owner.db, path('state/animals/achick1')), { k: 'cow' }));
+await expectDenied('animals cannot be deleted', () => set(ref(owner.db, path('state/animals/achick1')), null));
+await expectOk('collecting an egg is claimed once', async () => {
+  const t = Date.now();
+  const collect = (db) => tx(db, path('state/animals/achick1'), (cur) => (cur && cur.c < t ? { ...cur, c: t } : undefined));
+  const [a, b] = await Promise.all([collect(owner.db), collect(partner.db)]);
+  if ([a, b].filter((r) => r.committed).length !== 1) throw new Error('egg collected twice');
+});
+await expectOk('clearing a weed on our land is claimed once and stays cleared', async () => {
+  const clear = (db) => tx(db, path('state/cleared/w_66_73'), (cur) => (cur ? undefined : true));
+  const [a, b] = await Promise.all([clear(owner.db), clear(partner.db)]);
+  if ([a, b].filter((r) => r.committed).length !== 1) throw new Error('weed cleared twice');
+});
+await expectDenied('cleared land cannot be un-cleared', () => set(ref(owner.db, path('state/cleared/w_66_73')), null));
+await expectDenied('cleared keys must be tiles', () => set(ref(owner.db, path('state/cleared/anything')), true));
+await expectOk('forage spots (berry bushes) respawn like trees', () => set(ref(owner.db, path('state/nodes/f_30_40')), { until: Date.now() + 1800000 }));
+
+console.log('\nStart from scratch (new worlds)');
+const wildRef = push(ref(owner.db, 'worlds'));
+const WW = wildRef.key;
+const wpath = (p) => `worlds/${WW}/${p}`;
+await expectOk('a new world is created and marked as a fresh (wild) start', async () => {
+  await set(wildRef, {
+    meta: { name: 'Wild', createdAt: serverTimestamp(), createdBy: owner.uid },
+    invite: { token: TOKEN },
+    slots: { owner: { uid: owner.uid, joinedAt: serverTimestamp() } },
+  });
+  await set(ref(owner.db, wpath('state/world')), { start: 'wild', house: 1, at: serverTimestamp() });
+});
+await expectDenied('the start type cannot be changed afterwards', () => set(ref(owner.db, wpath('state/world/start')), 'classic'));
+await expectDenied('stranger cannot mark a world', () => set(ref(stranger.db, wpath('state/world/house')), 2));
+await expectDenied('a fresh world does not get 500 coins', () => set(ref(owner.db, wpath('state/wallet')), { coins: 500 }));
+await expectOk('a fresh world starts with exactly 100 coins', () => set(ref(owner.db, wpath('state/wallet')), { coins: 100, since: Date.now() }));
+await expectDenied('the house cannot be extended before world level 10', () => set(ref(owner.db, wpath('state/world/house')), 2));
+await expectDenied('Heart Island stays closed before world level 25', () =>
+  set(ref(owner.db, wpath('state/island')), { unlocked: true, by: owner.uid, updatedAt: serverTimestamp() }),
+);
+await expectOk('at world level 10 the house extension is allowed', async () => {
+  const keep = onValue(ref(owner.db, wpath('state')), () => {});
+  for (let i = 0; i < 11; i++) await tx(owner.db, wpath('state/progress/world'), (cur) => ({ xp: (cur?.xp ?? 0) + 300 }));
+  const r = await tx(owner.db, wpath('state/world'), (cur) => ({ ...cur, house: 2 }));
+  keep();
+  if (!r.committed || r.snapshot.val().house !== 2) throw new Error(JSON.stringify(r.snapshot.val()));
+});
+await expectDenied('an extended house cannot shrink back', () => set(ref(owner.db, wpath('state/world/house')), 1));
 keepSynced.forEach((off) => off());
 
 console.log('\nRealtime sync');

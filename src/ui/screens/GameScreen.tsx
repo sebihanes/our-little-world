@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Economy } from '../../game/economy/Economy';
+import { setWorldVariant } from '../../game/world/worldMap';
 import { PhaserGame } from '../../game/PhaserGame';
 import { WorldSession } from '../../services/WorldSession';
 import type { PartnerInfo, PlayerRecord } from '../../shared/types';
@@ -29,16 +30,23 @@ export function GameScreen({ uid, worldId, worldName, player, onLeave, onEditCha
 
   useEffect(() => {
     const s = new WorldSession(worldId, worldName, uid, player);
-    const eco = new Economy(s);
-    setSession(s);
-    setEconomy(eco);
-    void eco.start();
+    let eco: Economy | null = null;
+    let disposed = false;
+    void s.loadVariant().then((variant) => {
+      if (disposed) return;
+      setWorldVariant(variant);
+      eco = new Economy(s, variant);
+      setSession(s);
+      setEconomy(eco);
+      void eco.start();
+    });
     const offPartner = s.subscribePartner(setPartner);
     const offConn = s.subscribeConnection(setConnected);
     return () => {
       offPartner();
       offConn();
-      eco.dispose();
+      disposed = true;
+      eco?.dispose();
       void s.dispose();
     };
   }, [uid, worldId, worldName, player]);
@@ -67,7 +75,8 @@ export function GameScreen({ uid, worldId, worldName, player, onLeave, onEditCha
 
       <div className="hud hud--side">
         <ClockWidget />
-        <Minimap />
+        {/* the map depends on the world type, known once the session has loaded */}
+        {economy && <Minimap />}
       </div>
       <RegionBanner />
       <HintToast />

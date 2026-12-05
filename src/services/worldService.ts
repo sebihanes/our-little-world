@@ -29,6 +29,11 @@ export async function createWorld(uid: string, rawName: string): Promise<string>
     slots: { owner: { uid, joinedAt: serverTimestamp() } },
   });
   await set(ref(db, paths.userWorld(uid, worldId)), { name, joinedAt: serverTimestamp() });
+  // New worlds start from scratch (wild land, tiny cabin). If the database rules don't know
+  // this field yet the world simply stays "classic".
+  await set(ref(db, paths.state(worldId, 'world')), { start: 'wild', house: 1, at: serverTimestamp() }).catch((e) =>
+    console.warn('[world] could not mark the world as a fresh start', e),
+  );
   return worldId;
 }
 

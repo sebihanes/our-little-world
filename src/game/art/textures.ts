@@ -6,6 +6,8 @@ import { drawAnimTiles } from './animArt';
 import { ALL_CROP_IDS, CROP_H, CROP_W, drawCropSheet, drawFertilizerSpecks, drawItemIcon, drawSprinkler, drawTargetCursor, drawTilledSoil, drawToolIcon } from './cropArt';
 import { makeCanvas, rect } from './pixel';
 import { ITEM_IDS, TOOLS } from '../economy/catalog';
+import { ANIMALS, type AnimalKind } from '../economy/content';
+import { ANIMAL_SIZE, drawAnimalSheet, drawBobber, drawRodIcon } from './progressArt';
 import { buildCharacterSheet, frameName, frameRect, IDLE_FRAMES, SHEET_COLS, SHEET_ROWS, WALK_FRAMES } from './characterArt';
 import {
   drawBirdSheet,
@@ -58,6 +60,9 @@ export const TEX = {
   item: (id: string) => `item-${id}`,
   tool: (tool: string, level: number) => `tool-${tool}-${level}`,
   soil: 'soil',
+  bobber: 'bobber',
+  animal: (k: string) => `animal-${k}`,
+  animalAnim: (k: string) => `animal-${k}:anim`,
   soilWet: 'soil-wet',
   fertilized: 'fertilized',
   sprinkler: 'sprinkler',
@@ -145,6 +150,13 @@ function registerFarmTextures(scene: Phaser.Scene): void {
   }
   for (const id of ITEM_IDS) addCanvas(scene, TEX.item(id), drawItemIcon(id));
   for (const t of TOOLS) for (let l = 1; l <= 4; l++) addCanvas(scene, TEX.tool(t, l), drawToolIcon(t, l));
+  addCanvas(scene, TEX.tool('rod', 1), drawRodIcon());
+  const bob = addCanvas(scene, TEX.bobber, drawBobber());
+  if (bob) for (let f = 0; f < 2; f++) bob.add(String(f), 0, f * 8, 0, 8, 8);
+  for (const k of Object.keys(ANIMALS) as AnimalKind[]) {
+    const [w, h] = ANIMAL_SIZE[k];
+    twoFrameAnim(scene, TEX.animal(k), drawAnimalSheet(k), w, h, 3);
+  }
   addCanvas(scene, TEX.soil, drawTilledSoil(false));
   addCanvas(scene, TEX.soilWet, drawTilledSoil(true));
   addCanvas(scene, TEX.fertilized, drawFertilizerSpecks());

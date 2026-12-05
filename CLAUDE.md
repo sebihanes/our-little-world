@@ -28,6 +28,33 @@ Reguli:
   validările) ca să faci o funcționalitate să meargă. Extinde regulile corect și acoperă-le cu teste.
 - **Nu reconstrui proiectul de la zero** și nu pierde progresul existent. Jocul este funcțional și conectat la Firebase.
 
+## Filozofia de gameplay (obligatorie pentru orice implementare)
+
+Our Little World **nu** este o lume gata construită. Cuplul începe aproape de la zero și construiește totul
+împreună, prin muncă, explorare și progres. Fiecare copac plantat, animal adoptat, construcție sau decorațiune
+trebuie să fie ceva **obținut prin gameplay**.
+
+- **Start (lumi noi)**: teren sălbatic (iarbă, copaci, buruieni, pietre), o căsuță mică aproape goală, topor,
+  târnăcop, sapă și stropitoare de bază, 5 semințe de morcovi, 5 de cartofi și 100 de monede. Fără animale,
+  culturi plantate, mobilier premium, construcții avansate sau resurse nelimitate.
+- **Totul manual**: jucătorul alege unde sapă, ce plantează, unde construiește. Nu genera automat ferme,
+  culturi, construcții sau decor pentru jucători. Tutorialul învață prin acțiuni reale, nu acționează în locul lor.
+- **Resursele se câștigă** (lemn, piatră, fibre, fructe sălbatice, pește, minereuri), cu animație, sunet,
+  feedback vizual și recompensă reală în inventar.
+- **Construcțiile costă** materiale (și monede unde e cazul). Se amplasează manual, în Build Mode (preview,
+  grilă, rotire, coliziuni, confirmare). Rețetele și blueprint-urile se deblochează progresiv.
+- **Progres real**: nivel comun al lumii + niveluri individuale (farming, pescuit, mining, crafting, cooking,
+  explorare). Acțiunile ambilor contribuie la nivelul comun. Conținutul (rețete, semințe, animale, zone,
+  funcționalități) e blocat pe niveluri și/sau quest-uri, iar magazinele își extind oferta cu nivelul.
+  Obiectele blocate arată nivelul, prețul, materialele, quest-ul și un preview.
+- **Securitate**: deblocările derivă din datele de pe server și sunt validate în `database.rules.json`
+  (nu din UI sau din localStorage). Tranzacții pentru tot ce se poate duplica sau cheltui simultan.
+- **Update-uri**: nu acorda automat resurse, obiecte sau niveluri la publicarea unui update. Nu reseta lumile
+  existente. Lumile vechi („classic”) își păstrează tot ce au, iar sistemul nou de început se aplică doar lumilor
+  noi (`state/world.start = 'wild'`). Orice migrare trebuie să fie sigură și fără pierderi.
+- **Ton**: relaxant, dar cu progres semnificativ (Stardew Valley + personalizare de tip Animal Crossing).
+  Fără grind exagerat, fără microtranzacții, fără penalizări pentru absență.
+
 ## La finalul fiecărei etape
 
 1. Rulează testele: `npm run test:rules` (emulatoare; cere Java) și `npm run typecheck`.
@@ -48,12 +75,18 @@ Reguli:
 - O lume are exact doi jucători (owner + partner, prin link de invitație cu token).
 - Sistemele viitoare (animale, construcții, quest-uri) se pun sub `worlds/{id}/state/{system}`, fiecare cu
   propriile reguli (`state/$other` e respins). Vezi secțiunea „Arhitectură” din `README.md`.
+- Progresul (nivelul lumii, abilități, obiective, deblocări) e în `economy/progression.ts`. Conținutul (pești,
+  construcții, animale) e în `economy/content.ts`. Build Mode și porțile lumilor noi sunt în `systems/BuildSystem.ts`,
+  iar animalele în `systems/AnimalSystem.ts`. Nivelurile culturilor și construcțiilor sunt **duplicate** în
+  `database.rules.json`: când le schimbi, actualizează ambele locuri și testele.
+- Varianta hărții (`'wild'` / `'classic'`) se alege înainte de pornirea jocului (`setWorldVariant`). Ramurile
+  `wild` din `mapgen/` nu trebuie să schimbe consumul RNG pentru `classic`.
 - Economia (ferma, inventarul, portofelul, cuferele, resursele) e în `src/game/economy/` + `systems/FarmSystem.ts`.
   Orice schimbare care se poate ciocni cu partenerul trece prin `transactWorldState`. Wrapper-ul rescrie valoarea
   curentă în loc să anuleze, așa că testele cu tranzacții trebuie să țină `state` abonat, ca jocul.
 - Lumea e generată determinist (`WORLD_SEED`); interioarele (casă, peșteră) sunt în același spațiu de coordonate,
   la dreapta hărții exterioare, deci zona = poziția. Ora și vremea derivă din ceasul serverului (fără scrieri).
-- Verificare vizuală: `/?preview` (doar `npm run dev`; parametri `x`, `y`, `hour`, `rain`, `partner`, `island`, `rich`),
+- Verificare vizuală: `/?preview` (doar `npm run dev`; parametri `x`, `y`, `hour`, `rain`, `partner`, `island`, `rich`, `wild`, `level`, `house`),
   capturi cu Chrome headless (puppeteer-core în scratchpad). În dev, jocul e expus ca `window.__game`.
 - Phaser RenderTexture nu mai acceptă desene după `resize()`: realocă (vezi `LightingSystem.allocate`).
 - Răspunde proprietarului în limba română.

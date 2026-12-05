@@ -4,6 +4,7 @@ import * as I from './interiorArt';
 import * as N from './natureArt';
 import * as P from './propArt';
 import { drawOre, drawShippingBin } from './cropArt';
+import * as G from './progressArt';
 import { ellipse, makeCanvas, outline, type Ctx } from './pixel';
 
 /** Procedural pixel art for every object in the catalog. */
@@ -103,6 +104,15 @@ const DRAW: Record<ObjectType, Draw> = {
   oreCopper: (ctx) => drawOre(ctx, '#d9773a', '#ffb070', 1),
   oreIron: (ctx) => drawOre(ctx, '#aebbd0', '#eef4ff', 2),
   oreGold: (ctx) => drawOre(ctx, '#f2c12e', '#fff09a', 3),
+  cabin: G.cabin,
+  coop: G.coop,
+  greenhouse: G.greenhouse,
+  pond: G.pond,
+  woodPath: G.woodPath,
+  stonePath: G.stonePath,
+  weed: G.weed,
+  rockfall: G.rockfall,
+  woodWall: G.woodWall,
 };
 
 const DEFAULT_OUTLINE = '#2e1f2b';
