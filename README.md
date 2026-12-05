@@ -117,7 +117,8 @@ telefonul sau laptopul lui, de oriunde.
    Secrets. Dacă folosești alt proiect Firebase, schimbă valorile din acest fișier.
 3. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
 4. Fă un push pe `main` (sau rulează manual workflow-ul din tab-ul **Actions**).
-   [`deploy.yml`](.github/workflows/deploy.yml) compilează jocul cu calea corectă (`/<nume-repo>/`) și îl publică.
+   [`deploy.yml`](.github/workflows/deploy.yml) rulează întâi testele regulilor și ale sincronizării pe emulatoare
+   (`npm run test:rules`); doar dacă trec, compilează jocul cu calea corectă (`/<nume-repo>/`) și îl publică.
 5. Jocul apare la `https://<utilizator>.github.io/<nume-repo>/`.
 6. În Firebase: **Authentication → Settings → Authorized domains → Add domain** → `<utilizator>.github.io`.
 

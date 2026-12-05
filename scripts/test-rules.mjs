@@ -148,6 +148,24 @@ await expectOk('partner joins with the invite token', () =>
   set(ref(partner.db, path('slots/partner')), { uid: partner.uid, token: TOKEN, joinedAt: serverTimestamp() }),
 );
 await expectOk('partner can now read the world', () => get(ref(partner.db, path('meta'))));
+await expectOk('partner indexes the world under users/', () =>
+  set(ref(partner.db, `users/${partner.uid}/worlds/${W}`), { name: 'Test World', joinedAt: serverTimestamp() }),
+);
+await expectOk('partner reads the slots (spawn point choice)', async () => {
+  const slots = (await get(ref(partner.db, path('slots')))).val();
+  if (slots?.partner?.uid !== partner.uid || slots?.owner?.uid !== owner.uid) throw new Error('unexpected slots');
+});
+await expectOk('partner re-opening the invite link is treated as already joined', () =>
+  get(ref(partner.db, path('meta'))),
+);
+await expectOk('owner reads the invite token (invite dialog)', async () => {
+  const token = (await get(ref(owner.db, path('invite/token')))).val();
+  if (token !== TOKEN) throw new Error(`got ${token}`);
+});
+await expectDenied('stranger cannot read the invite token', () => get(ref(stranger.db, path('invite/token'))));
+await expectDenied('invite token cannot be rotated to lock the partner out', () =>
+  set(ref(owner.db, path('invite/token')), 'zzzzzzzzzzzzzzzzzzzzzzzzzz'),
+);
 await expectDenied('a third person cannot join, even with the token (world is full)', () =>
   set(ref(stranger.db, path('slots/partner')), { uid: stranger.uid, token: TOKEN, joinedAt: serverTimestamp() }),
 );
@@ -178,6 +196,23 @@ await expectOk('emotes are accepted', () =>
 );
 await expectOk('partner can rename the world', () => update(ref(partner.db, path('meta')), { name: 'Our Place' }));
 await expectDenied('createdBy cannot be changed', () => update(ref(partner.db, path('meta')), { createdBy: partner.uid }));
+
+await expectOk('partner reads all players in the world', async () => {
+  const players = (await get(ref(partner.db, path('players')))).val();
+  if (!players?.[owner.uid] || !players?.[partner.uid]) throw new Error('missing a player');
+});
+await expectOk('character edit (name + look) is accepted', () =>
+  update(ref(partner.db, path(`players/${partner.uid}`)), {
+    name: 'Mihai2',
+    appearance: { skin: 0, hair: 0, hairStyle: 1, outfit: 0, accessory: 0 },
+  }),
+);
+await expectOk('leaving the world saves position and lastSeen', () =>
+  Promise.all([
+    update(ref(owner.db, path(`players/${owner.uid}`)), { x: 440, y: 230, dir: 'up', moving: false, updatedAt: serverTimestamp() }),
+    set(ref(owner.db, path(`presence/${owner.uid}/lastSeen`)), serverTimestamp()),
+  ]),
+);
 
 console.log('\nRealtime sync');
 await expectOk("owner receives partner's movement in realtime", async () => {
