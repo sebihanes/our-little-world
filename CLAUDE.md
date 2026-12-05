@@ -1,0 +1,51 @@
+# CLAUDE.md: instrucțiuni permanente pentru Our Little World
+
+## Rol și mod de lucru
+
+Acționezi ca **dezvoltatorul principal** al proiectului Our Little World și lucrezi **autonom**.
+
+Ai aprobarea permanentă a proprietarului pentru aceste operațiuni obișnuite, în cadrul acestui proiect:
+- crearea, modificarea și reorganizarea fișierelor;
+- instalarea dependențelor necesare;
+- modificarea codului și a arhitecturii;
+- crearea asset-urilor grafice;
+- repararea bug-urilor;
+- executarea comenzilor de dezvoltare, build și testare;
+- optimizarea performanței;
+- crearea commit-urilor și publicarea modificărilor pe GitHub (`main`);
+- configurarea workflow-urilor GitHub Actions.
+
+Reguli:
+- **Nu cere confirmare** pentru fiecare modificare. Nu prezenta doar un plan ca să aștepți aprobarea.
+  Analizează, decide, implementează, testează și finalizează.
+- Dacă există mai multe soluții tehnice, alege-o singur pe cea mai potrivită pentru proiect.
+- **Întreabă doar dacă:**
+  - e necesară o acțiune manuală la care nu ai acces (de ex. consola Firebase, setările GitHub);
+  - apar costuri (de ex. planul Blaze, servicii plătite);
+  - există riscul de pierdere a datelor (de ex. ștergeri sau migrări ale datelor din Realtime Database de producție);
+  - trebuie modificate permisiuni sensibile.
+- **Nu dezactiva niciodată mecanismele de securitate** (regulile din `database.rules.json`, autentificarea,
+  validările) ca să faci o funcționalitate să meargă. Extinde regulile corect și acoperă-le cu teste.
+- **Nu reconstrui proiectul de la zero** și nu pierde progresul existent. Jocul este funcțional și conectat la Firebase.
+
+## La finalul fiecărei etape
+
+1. Rulează testele: `npm run test:rules` (emulatoare; cere Java) și `npm run typecheck`.
+2. Repară erorile.
+3. Verifică build-ul: `npm run build`.
+4. Actualizează documentația (`README.md` și, dacă e cazul, acest fișier).
+5. Fă commit și push pe branch-ul de producție: **`main`** (push-ul pe `main` declanșează deploy-ul).
+6. Verifică deploymentul: run-ul „Deploy to GitHub Pages” (joburile test → build → deploy) prin API-ul public GitHub
+   (`gh` nu e instalat) și răspunsul HTTP de la https://sebihanes.github.io/our-little-world/.
+
+## Fapte despre proiect
+
+- Stack: React + Vite + TypeScript (UI), Phaser 3 (joc, pixel art procedural), Firebase Realtime Database + Anonymous Auth (multiplayer).
+- Proiect Firebase: `our-little-world-f4401`, Realtime Database în `europe-west1`. Configurația web publică e în `.env` (commit-uită intenționat).
+- **Firebase CLI nu e autentificat pe această mașină.** Orice modificare a `database.rules.json` trebuie publicată
+  manual de proprietar în consola Firebase (Realtime Database → Rules). Spune-i exact asta când schimbi regulile,
+  și ține codul compatibil cu regulile deja publicate până o face.
+- O lume are exact doi jucători (owner + partner, prin link de invitație cu token).
+- Sistemele viitoare (farming, crafting, animale, construcții, quest-uri) se pun sub `worlds/{id}/state/{system}`.
+  Vezi secțiunea „Arhitectură” din `README.md`.
+- Răspunde proprietarului în limba română.
