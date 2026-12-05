@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import type { GameNetwork } from './network';
+import type { Economy } from './economy/Economy';
 import { BootScene } from './scenes/BootScene';
 import { WorldScene } from './scenes/WorldScene';
 
-export async function createGame(parent: HTMLElement, network: GameNetwork): Promise<Phaser.Game> {
+export async function createGame(parent: HTMLElement, network: GameNetwork, economy?: Economy): Promise<Phaser.Game> {
   try {
     // Name tags are rendered with the pixel font; make sure it's ready first.
     await document.fonts.load('8px "Pixelify Sans"');
@@ -28,6 +29,7 @@ export async function createGame(parent: HTMLElement, network: GameNetwork): Pro
     callbacks: {
       preBoot: (game) => {
         game.registry.set('network', network);
+        if (economy) game.registry.set('economy', economy);
       },
     },
     scene: [BootScene, WorldScene],

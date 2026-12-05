@@ -47,6 +47,7 @@ export function buildInteriors(b: MapBuilder, ox: number): InteriorsResult {
   b.place('chair', hx(14) + 2, hy(8) + 6);
   b.place('chair', hx(18) - 2, hy(8) + 6, true);
   b.place('bookshelf', hx(3), hy(12) + 10);
+  b.place('chest', hx(6) + 4, hy(12) + 10);
   b.place('plantPot', hx(1) + 10, hy(9) + 6);
   b.place('plantPot', hx(18) + 6, hy(12) + 10);
   b.place('plantPot', hx(7), hy(12) + 12);
@@ -124,6 +125,15 @@ export function buildInteriors(b: MapBuilder, ox: number): InteriorsResult {
     b.place(crystals % 3 === 2 ? 'crystalPink' : 'crystalBlue', px(x) + 8, px(y) + 12, b.rng() < 0.5);
     crystals++;
   }
+  // ore veins: copper near the entrance, iron and gold deeper inside
+  b.scatter(
+    22,
+    [CX + 2, CY + 2, CX + CW - 3, CY + CH - 5],
+    () => true,
+    () => b.choose(['oreCopper', 'oreIron', 'oreGold'] as const, [9, 6, 3]),
+    1,
+    (g) => g === floor,
+  );
   b.scatter(
     14,
     [CX + 2, CY + 2, CX + CW - 3, CY + CH - 5],

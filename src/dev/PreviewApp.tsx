@@ -1,4 +1,7 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import { Economy } from '../game/economy/Economy';
+import { FarmHud } from '../ui/components/FarmHud';
+import { EmoteBar } from '../ui/components/EmoteBar';
 import { PhaserGame } from '../game/PhaserGame';
 import type { GameNetwork, LocalPlayerState, RemotePlayerState } from '../game/network';
 import { setClockOverride } from '../game/time/worldClock';
@@ -19,7 +22,9 @@ class FakeNetwork implements GameNetwork {
   readonly localName = 'You';
   readonly localAppearance = DEFAULT_APPEARANCE;
   readonly spawn: LocalPlayerState;
-  private state = new Map<string, Record<string, unknown>>();
+  /** Nested in-memory copy of worlds/{id}/state, with path listeners like the real database. */
+  private root: Record<string, unknown> = {};
+  private watchers = new Map<string, Set<(value: unknown) => void>>();
 
   constructor(private readonly params: URLSearchParams) {
     const map = getWorldMap();
@@ -31,7 +36,7 @@ class FakeNetwork implements GameNetwork {
       dir: 'down',
       moving: false,
     };
-    if (params.get('island') === '1') this.state.set('island', { unlocked: true, updatedAt: 0 });
+    if (params.get('island') === '1') this.write('island', { unlocked: true, updatedAt: 0 });
   }
 
   publishState(): void {}
@@ -57,12 +62,55 @@ class FakeNetwork implements GameNetwork {
   serverNow(): number {
     return Date.now();
   }
+  private read(path: string): unknown {
+    let cur: unknown = this.root;
+    for (const part of path.split('/')) {
+      if (!cur || typeof cur !== 'object') return null;
+      cur = (cur as Record<string, unknown>)[part];
+    }
+    return cur === undefined ? null : JSON.parse(JSON.stringify(cur));
+  }
+  private write(path: string, value: unknown): void {
+    const parts = path.split('/');
+    let cur = this.root;
+    for (const part of parts.slice(0, -1)) {
+      if (!cur[part] || typeof cur[part] !== 'object') cur[part] = {};
+      cur = cur[part] as Record<string, unknown>;
+    }
+    const last = parts[parts.length - 1];
+    if (value === null || value === undefined) delete cur[last];
+    else cur[last] = JSON.parse(JSON.stringify(value));
+  }
+  private notify(path: string): void {
+    for (const [key, set] of this.watchers) {
+      if (key === path || key.startsWith(`${path}/`) || path.startsWith(`${key}/`)) set.forEach((cb) => cb(this.read(key)));
+    }
+  }
   subscribeWorldState(key: string, cb: (value: unknown) => void): () => void {
-    const t = window.setTimeout(() => cb(this.state.get(key) ?? null), 50);
-    return () => window.clearTimeout(t);
+    let set = this.watchers.get(key);
+    if (!set) this.watchers.set(key, (set = new Set()));
+    set.add(cb);
+    const t = window.setTimeout(() => cb(this.read(key)), 50);
+    return () => {
+      window.clearTimeout(t);
+      set!.delete(cb);
+    };
   }
   async setWorldState(key: string, value: Record<string, unknown>): Promise<void> {
-    this.state.set(key, value);
+    this.write(key, { ...((this.read(key) as Record<string, unknown>) ?? {}), ...value });
+    this.notify(key);
+  }
+  async transactWorldState<T>(key: string, fn: (current: T | null) => T | null | undefined): Promise<{ committed: boolean; value: T | null }> {
+    await new Promise((r) => setTimeout(r, 30));
+    const next = fn(this.read(key) as T | null);
+    if (next === undefined) return { committed: false, value: this.read(key) as T | null }; // nothing to confirm offline
+    this.write(key, next);
+    this.notify(key);
+    return { committed: true, value: next };
+  }
+  async updateWorldState(updates: Record<string, unknown>): Promise<void> {
+    for (const [k, v] of Object.entries(updates)) this.write(k, v);
+    for (const k of Object.keys(updates)) this.notify(k);
   }
 }
 
@@ -74,9 +122,17 @@ export function PreviewApp() {
     setClockOverride(hour || rain ? { hour: hour ? Number(hour) : undefined, rain: rain ? Number(rain) : undefined } : null);
     return new FakeNetwork(params);
   }, [params]);
+  const economy = useMemo(() => new Economy(network), [network]);
+  useEffect(() => {
+    void economy.start().then(() => {
+      // a richer bag for checking the art: ?rich=1
+      if (params.get('rich') === '1') void economy.give({ wood: 20, stone: 30, copper: 12, iron: 8, gold: 4, crystal: 3, seed_pumpkin: 5, seed_rose: 5, seed_corn: 5, fertilizer: 4, sprinkler: 2, tomato: 3, lettuce: 2 });
+    });
+    return () => economy.dispose();
+  }, [economy, params]);
   return (
     <div className="game-screen">
-      <PhaserGame network={network} />
+      <PhaserGame network={network} economy={economy} />
       <div className="vignette" aria-hidden />
       {params.get('hud') !== '0' && (
         <div className="hud hud--side">
@@ -87,6 +143,8 @@ export function PreviewApp() {
       <RegionBanner />
       <HintToast />
       <VirtualJoystick />
+      <EmoteBar />
+      {params.get('hud') !== '0' && <FarmHud economy={economy} />}
     </div>
   );
 }

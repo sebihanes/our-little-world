@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { Economy } from '../../game/economy/Economy';
 import { PhaserGame } from '../../game/PhaserGame';
 import { WorldSession } from '../../services/WorldSession';
 import type { PartnerInfo, PlayerRecord } from '../../shared/types';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { EmoteBar } from '../components/EmoteBar';
+import { FarmHud } from '../components/FarmHud';
 import { InviteDialog } from '../components/InviteDialog';
 import { PartnerStatus } from '../components/PartnerStatus';
 import { VirtualJoystick } from '../components/VirtualJoystick';
@@ -20,25 +22,30 @@ interface Props {
 
 export function GameScreen({ uid, worldId, worldName, player, onLeave, onEditCharacter }: Props) {
   const [session, setSession] = useState<WorldSession | null>(null);
+  const [economy, setEconomy] = useState<Economy | null>(null);
   const [partner, setPartner] = useState<PartnerInfo | null>(null);
   const [connected, setConnected] = useState(true);
   const [inviteOpen, setInviteOpen] = useState(false);
 
   useEffect(() => {
     const s = new WorldSession(worldId, worldName, uid, player);
+    const eco = new Economy(s);
     setSession(s);
+    setEconomy(eco);
+    void eco.start();
     const offPartner = s.subscribePartner(setPartner);
     const offConn = s.subscribeConnection(setConnected);
     return () => {
       offPartner();
       offConn();
+      eco.dispose();
       void s.dispose();
     };
   }, [uid, worldId, worldName, player]);
 
   return (
     <div className="game-screen">
-      {session && <PhaserGame network={session} />}
+      {session && economy && <PhaserGame network={session} economy={economy} />}
       <div className="vignette" aria-hidden />
 
       <div className="hud hud--top">
@@ -67,6 +74,7 @@ export function GameScreen({ uid, worldId, worldName, player, onLeave, onEditCha
 
       <ConnectionBanner connected={connected} />
       <EmoteBar />
+      {economy && <FarmHud economy={economy} />}
       <VirtualJoystick />
 
       {inviteOpen && <InviteDialog worldId={worldId} onClose={() => setInviteOpen(false)} />}

@@ -4,6 +4,7 @@ import {
   push,
   ref,
   remove,
+  runTransaction,
   serverTimestamp,
   set,
   update,
@@ -107,6 +108,27 @@ export class WorldSession implements GameNetwork {
 
   async setWorldState(key: string, value: Record<string, unknown>): Promise<void> {
     await update(ref(this.db, paths.state(this.worldId, key)), { ...value, updatedAt: serverTimestamp() });
+  }
+
+  /**
+   * Atomic read-modify-write. `fn` returns undefined for "no change". The SDK runs `fn` first on
+   * the locally cached value (possibly null before data arrives), and aborting on that would
+   * never consult the server, so "no change" is written back as the current value instead: the
+   * server then confirms it or reruns `fn` with the real data. `committed` is true only when the
+   * final run made a change.
+   */
+  async transactWorldState<T>(key: string, fn: (current: T | null) => T | null | undefined): Promise<{ committed: boolean; value: T | null }> {
+    let applied = false;
+    const res = await runTransaction(ref(this.db, paths.state(this.worldId, key)), (cur) => {
+      const current = (cur ?? null) as T | null;
+      const next = fn(current);
+      applied = next !== undefined;
+      return next === undefined ? current : next;
+    });
+    return { committed: res.committed && applied, value: (res.snapshot.val() ?? null) as T | null };
+  }
+  async updateWorldState(updates: Record<string, unknown>): Promise<void> {
+    await update(ref(this.db, `worlds/${this.worldId}/state`), updates);
   }
 
   // ---------- UI-facing ----------

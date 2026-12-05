@@ -99,6 +99,10 @@ export const OBJECT_TYPES = [
   'caveRock',
   'altar',
   'chest',
+  'shippingBin',
+  'oreCopper',
+  'oreIron',
+  'oreGold',
 ] as const;
 
 export type ObjectType = (typeof OBJECT_TYPES)[number];
@@ -319,6 +323,10 @@ export const OBJECTS: Record<ObjectType, ObjectDef> = {
   caveRock: small(22, 16, 18, 7),
   altar: small(44, 34, 40, 12, { lights: [{ dx: 0, dy: -20, radius: 60, color: 0xff9fd6, intensity: 1 }] }),
   chest: small(20, 16, 16, 7),
+  shippingBin: small(24, 20, 22, 8),
+  oreCopper: small(18, 16, 14, 6),
+  oreIron: small(18, 16, 14, 6),
+  oreGold: small(18, 16, 14, 6, { lights: [{ dx: 0, dy: -6, radius: 18, color: 0xffd86a, intensity: 0.35 }] }),
 };
 
 export interface PlacedObject {

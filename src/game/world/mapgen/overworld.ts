@@ -278,9 +278,10 @@ export function buildOverworld(b: MapBuilder): OverworldResult {
   ]);
 
   // ---------------------------------------------------------------- farm ground
-  b.fillRect(68, 69, 76, 72, Ground.Soil);
-  b.fillRect(68, 76, 76, 80, Ground.Soil);
-  b.fillRect(60, 77, 66, 81, Ground.Soil);
+  // the fields the couple can dig, plant and harvest (see FarmSystem)
+  b.fillRect(68, 68, 77, 72, Ground.Soil);
+  b.fillRect(68, 76, 77, 82, Ground.Soil);
+  b.fillRect(60, 78, 66, 82, Ground.Soil);
   b.reserveRect(58, 66, 78, 84);
 
   // ---------------------------------------------------------------- garden ground
@@ -329,25 +330,15 @@ export function buildOverworld(b: MapBuilder): OverworldResult {
     place('fenceV', px(78) + 8, px(y) + 16);
   }
   place('barn', px(63), px(74));
-  for (let x = 68; x <= 76; x++) {
-    place('cabbage', px(x) + 8, px(69) + 13);
-    place('carrot', px(x) + 8, px(71) + 13);
-    place('wheat', px(x) + 8, px(76) + 14);
-    place('wheat', px(x) + 8, px(78) + 14);
-    place('cabbage', px(x) + 8, px(80) + 13);
-  }
-  for (let x = 60; x <= 66; x++) {
-    place('pumpkin', px(x) + 8, px(77) + 13, x % 2 === 0);
-    place('pumpkin', px(x) + 8, px(79) + 13, x % 2 === 1);
-    place('carrot', px(x) + 8, px(81) + 13);
-  }
   place('scarecrow', px(72) + 8, px(74) + 12);
+  place('shippingBin', px(75) + 4, px(74) + 12);
+  place('chest', px(60) + 8, px(68) + 12);
   place('hayBale', px(59) + 12, px(76) + 8);
   place('hayBale', px(60) + 14, px(75) + 2);
   place('trough', px(67) + 6, px(74) + 12);
   place('barrel', px(59) + 10, px(70) + 12);
   place('crate', px(59) + 10, px(72) + 10);
-  for (const x of [73, 74, 75, 76, 77]) place('sunflower', px(x) + 8, px(67) + 14);
+  for (const x of [74, 75, 76, 77]) place('sunflower', px(x) + 8, px(67) + 12);
   for (const [x, y] of [
     [52, 69],
     [54.5, 73],

@@ -36,4 +36,12 @@ export interface GameNetwork {
   /** Shared world state for one system, stored under worlds/{id}/state/{key}. */
   subscribeWorldState(key: string, cb: (value: unknown) => void): () => void;
   setWorldState(key: string, value: Record<string, unknown>): Promise<void>;
+  /**
+   * Atomic read-modify-write of state/{key} (a Firebase transaction). `fn` gets the current
+   * value (null if empty) and returns the new value, or undefined to abort. It may run several
+   * times when both players write at once, so it must be pure.
+   */
+  transactWorldState<T>(key: string, fn: (current: T | null) => T | null | undefined): Promise<{ committed: boolean; value: T | null }>;
+  /** Multi-path write relative to state/ (null deletes). */
+  updateWorldState(updates: Record<string, unknown>): Promise<void>;
 }

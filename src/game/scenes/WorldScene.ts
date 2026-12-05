@@ -17,6 +17,8 @@ import { LightingSystem } from '../systems/LightingSystem';
 import { LightRegistry } from '../systems/LightRegistry';
 import { WeatherSystem } from '../systems/WeatherSystem';
 import { ZoneSystem } from '../systems/ZoneSystem';
+import { FarmSystem, type ObjectView } from '../systems/FarmSystem';
+import type { Economy } from '../economy/Economy';
 import { skyAt, weatherAt } from '../time/worldClock';
 import { OBJECTS, type ObjectDef } from '../world/objectCatalog';
 import { REGIONS } from '../world/regions';
@@ -50,6 +52,7 @@ export class WorldScene extends Phaser.Scene {
   private chunkObjects = new Map<number, Phaser.GameObjects.GameObject[]>();
   private chunkVisible = new Map<number, boolean>();
   private occluders: Occluder[] = [];
+  private objectViews: ObjectView[] = [];
   private lookX = 0;
   private lookY = 0;
   private uiAcc = 0;
@@ -118,11 +121,13 @@ export class WorldScene extends Phaser.Scene {
       .add(lighting)
       .add(new WeatherSystem(lighting))
       .add(new IslandSystem(this.obstacles, (x, y, w, h, group) => this.addBlocker(x, y, w, h, group)));
+    const economy = this.registry.get('economy') as Economy | undefined;
+    if (economy) this.systems.add(new FarmSystem(economy, this.objectViews));
 
     this.unsubscribeRemotes = this.network.subscribeRemotes((players) => this.syncRemotes(players));
 
     gameEvents.on(GameEvent.Emote, this.playEmote, this);
-    const emoteKeys = ['ONE', 'TWO', 'THREE', 'FOUR'];
+    const emoteKeys = ['Z', 'X', 'C', 'V'];
     emoteKeys.forEach((key, i) => this.input.keyboard?.on(`keydown-${key}`, () => this.playEmote(EMOTES[i])));
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
@@ -260,9 +265,11 @@ export class WorldScene extends Phaser.Scene {
       this.trackInChunk(Math.floor(o.x / CHUNK_PX), Math.floor((o.y - 1) / CHUNK_PX), obj);
       if (def.occludes && obj instanceof Phaser.GameObjects.Image) this.occluders.push({ image: obj, def, x: o.x, y: o.y });
 
-      for (const r of objectColliders(o)) this.addBlocker(r.x, r.y, r.w, r.h);
+      const view: ObjectView = { obj: o, view: obj, blockers: [], lights: [] };
+      this.objectViews.push(view);
+      for (const r of objectColliders(o)) view.blockers.push(this.addBlocker(r.x, r.y, r.w, r.h));
       for (const l of def.lights ?? []) {
-        this.lightRegistry.addStatic({
+        const light = {
           x: o.x + l.dx * (o.flip ? -1 : 1),
           y: o.y + l.dy,
           radius: l.radius,
@@ -270,7 +277,9 @@ export class WorldScene extends Phaser.Scene {
           intensity: l.intensity ?? 0.9,
           flicker: l.flicker,
           seed: seed++ * 1.7,
-        });
+        };
+        view.lights.push(light);
+        this.lightRegistry.addStatic(light);
       }
       seed++;
     }
@@ -298,7 +307,8 @@ export class WorldScene extends Phaser.Scene {
       if (!force && this.chunkVisible.get(k) === vis) continue;
       this.chunkVisible.set(k, vis);
       for (const o of list) {
-        (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(vis);
+        const hidden = (o as Phaser.GameObjects.GameObject).getData?.('hidden') === true;
+        (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(vis && !hidden);
         if (o instanceof Phaser.GameObjects.Sprite) {
           if (vis) o.anims.resume();
           else o.anims.pause();

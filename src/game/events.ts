@@ -18,7 +18,28 @@ export const GameEvent = {
   Clock: 'clock',
   /** game → UI: Heart Island unlocked state (payload: boolean). */
   Island: 'island',
+  /** game → UI: a notification (payload: ToastEvent). */
+  Toast: 'toast',
+  /** game → UI: what the interact key would do here (payload: PromptEvent | null). */
+  Prompt: 'prompt',
+  /** game → UI: open a panel (payload: PanelEvent). */
+  OpenPanel: 'open-panel',
+  /** UI → game: the on-screen "use tool" / "interact" buttons (no payload). */
+  UseTool: 'use-tool',
+  Interact: 'interact',
+  /** UI → game: a panel is open, so keyboard input should not move the player (payload: boolean). */
+  UiBusy: 'ui-busy',
 } as const;
+
+export interface PromptEvent {
+  label: string;
+}
+
+export type PanelEvent =
+  | { panel: 'inventory' }
+  | { panel: 'shop'; shop: 'general' | 'flowers' }
+  | { panel: 'chest'; chest: 'home' | 'farm' }
+  | { panel: 'ship' };
 
 export interface MinimapMarker {
   x: number;

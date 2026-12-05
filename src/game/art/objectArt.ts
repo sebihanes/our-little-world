@@ -3,6 +3,7 @@ import * as B from './buildingArt';
 import * as I from './interiorArt';
 import * as N from './natureArt';
 import * as P from './propArt';
+import { drawOre, drawShippingBin } from './cropArt';
 import { ellipse, makeCanvas, outline, type Ctx } from './pixel';
 
 /** Procedural pixel art for every object in the catalog. */
@@ -98,6 +99,10 @@ const DRAW: Record<ObjectType, Draw> = {
   caveRock: N.caveRock,
   altar: I.altar,
   chest: I.chest,
+  shippingBin: drawShippingBin,
+  oreCopper: (ctx) => drawOre(ctx, '#d9773a', '#ffb070', 1),
+  oreIron: (ctx) => drawOre(ctx, '#aebbd0', '#eef4ff', 2),
+  oreGold: (ctx) => drawOre(ctx, '#f2c12e', '#fff09a', 3),
 };
 
 const DEFAULT_OUTLINE = '#2e1f2b';

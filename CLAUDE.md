@@ -46,11 +46,14 @@ Reguli:
   manual de proprietar în consola Firebase (Realtime Database → Rules). Spune-i exact asta când schimbi regulile,
   și ține codul compatibil cu regulile deja publicate până o face.
 - O lume are exact doi jucători (owner + partner, prin link de invitație cu token).
-- Sistemele viitoare (farming, crafting, animale, construcții, quest-uri) se pun sub `worlds/{id}/state/{system}`.
-  Vezi secțiunea „Arhitectură” din `README.md`.
+- Sistemele viitoare (animale, construcții, quest-uri) se pun sub `worlds/{id}/state/{system}`, fiecare cu
+  propriile reguli (`state/$other` e respins). Vezi secțiunea „Arhitectură” din `README.md`.
+- Economia (ferma, inventarul, portofelul, cuferele, resursele) e în `src/game/economy/` + `systems/FarmSystem.ts`.
+  Orice schimbare care se poate ciocni cu partenerul trece prin `transactWorldState`. Wrapper-ul rescrie valoarea
+  curentă în loc să anuleze, așa că testele cu tranzacții trebuie să țină `state` abonat, ca jocul.
 - Lumea e generată determinist (`WORLD_SEED`); interioarele (casă, peșteră) sunt în același spațiu de coordonate,
   la dreapta hărții exterioare, deci zona = poziția. Ora și vremea derivă din ceasul serverului (fără scrieri).
-- Verificare vizuală: `/?preview` (doar `npm run dev`; parametri `x`, `y`, `hour`, `rain`, `partner`, `island`),
+- Verificare vizuală: `/?preview` (doar `npm run dev`; parametri `x`, `y`, `hour`, `rain`, `partner`, `island`, `rich`),
   capturi cu Chrome headless (puppeteer-core în scratchpad). În dev, jocul e expus ca `window.__game`.
 - Phaser RenderTexture nu mai acceptă desene după `resize()`: realocă (vezi `LightingSystem.allocate`).
 - Răspunde proprietarului în limba română.

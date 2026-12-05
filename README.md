@@ -40,8 +40,46 @@ GitHub Pages + GitHub Actions.
   coroanele copacilor devin transparente când treci prin spatele lor.
 - **Minimapă** (M sau click pentru hartă mare cu nume de zone), **ceas și vreme** în HUD, iar cardul
   partenerului arată unde se află („is at Mirror Lake”).
-- **Controale**: WASD / săgeți, Shift = alergare, 1–4 = emote-uri. Pe telefon: joystick virtual (atingi
-  oriunde în stânga-jos și tragi) și butoane pentru emote.
+- **Fermă, inventar și economie** (vezi mai jos): săpat, plantat, udat, 26 de culturi, recoltare, vânzare,
+  magazine, portofel comun, cufere comune, unelte cu upgrade, energie, tăiat lemne, minerit și crafting.
+- **Controale**: WASD / săgeți, Shift = alergare; **1–9** = hotbar (1–4 unelte, 5–9 semințe/obiecte, sau
+  rotița mouse-ului); **Space** sau click pe un tile din apropiere = folosește unealta; **E** = interacțiune
+  (magazin, cufăr, lada de livrare, pat, recoltare); **I** = rucsac și crafting; **Z X C V** = emote-uri.
+  Pe telefon: joystick virtual, butonul mare ⛏ (folosește), butonul ✋ (interacțiune), hotbar atingibil.
+
+### Ferma și economia
+
+- **Ciclul de bază**: sapă solul fermei cu sapa → plantează semințe → udă (stropitoarea se umple la lac sau
+  râu) → recoltează cu E sau Space când planta strălucește → vinde la **lada de livrare** de lângă poarta
+  fermei sau în magazine. Banii intră în **portofelul comun** al cuplului.
+- **26 de culturi**: 12 legume (napi, ridichi, morcovi, salată, cartofi, sfeclă, roșii, ardei, vinete, porumb,
+  conopidă, dovleci), 7 fructe (căpșuni, afine, merișoare, struguri, pepene galben, ananas, pepene verde),
+  6 flori (lalele, margarete, maci, lavandă, floarea-soarelui, trandafiri) și grâu. Fiecare are sprite propriu
+  în 5 etape (sămânță, răsad, tânără, matură, gata), preț de semințe, timp de creștere, preț de vânzare și
+  recoltă proprie. Unele (roșii, ardei, vinete, porumb, căpșuni, afine, merișoare, struguri) **rodesc din nou**.
+- **Creștere offline**: fiecare plot ține timestamp-uri (`p` plantat, `g` creștere acumulată, `u` ultima
+  actualizare, `w` udat până la). Creșterea se calculează din ceasul serverului, deci continuă când amândoi
+  sunteți offline. Pământul ud crește la viteză maximă, cel uscat la jumătate. Ploaia udă tot, aspersoarele udă
+  cele 8 ploturi din jur, iar îngrășământul dă +30%.
+- **Economie relaxată**: cuplul începe cu **500 de monede**, unelte de bază și semințe (10 napi, 5 morcovi,
+  5 lalele, 3 căpșuni). Culturile durează între 3 și 24 de minute reale, iar prima recoltă își scoate banii.
+- **Magazine**: Maple General Store (legume, fructe, grâu; vânzare; upgrade-uri de unelte) și Petal & Stem
+  (flori). Intră la ușa lor din sat și apasă E.
+- **Inventar individual** (max 999 pe stivă), **cufere comune** (cufărul fermei și cel din casă), **hotbar**
+  care se umple singur cu semințe și obiecte noi.
+- **Energie** (100, se reface încet; patul din casă o reface complet, iar mâncarea și unele fructe o refac
+  parțial). Fiecare lovitură de unealtă consumă puțină energie.
+- **Unelte cu 4 niveluri** (Basic → Copper → Iron → Gold): sapa și stropitoarea lucrează pe o zonă tot mai
+  mare (1, 3, 3×3, 3×5 tile-uri), toporul și târnăcopul au nevoie de mai puține lovituri și dau mai mult.
+- **Resurse**: copacii din pădure și din sălbăticie dau lemn și lasă un ciot (cresc la loc în 60 de minute),
+  pietrele dau piatră și uneori cupru, iar în Moonstone Cave sunt vene de cupru, fier (cere târnăcop de cupru)
+  și aur (cere târnăcop de fier), plus cristale.
+- **Crafting** (I → Crafting): îngrășământ, aspersor, salată, gem, plăcintă, buchet și colier.
+- **Feedback**: animații de unealtă, particule (pământ, apă, așchii, frunze, sclipiri), copaci care cad, iconițe
+  plutitoare, notificări și sunete sintetizate (fără fișiere audio; buton de mute).
+- **Fără duplicări**: orice acțiune care se poate ciocni cu a partenerului (recoltare, cumpărare, cufere,
+  resurse, plantare) e o **tranzacție Firebase**. Doar unul câștigă, iar dacă al doilea pas eșuează se face
+  rambursare (de exemplu, sămânța se întoarce în rucsac dacă partenerul a plantat o clipă mai devreme).
 
 Toată grafica este pixel art originală, procedurală, generată în cod (`src/game/art`): nu există fișiere externe
 de asset-uri și nicio licență terță. Terenul e „copt” în bucăți de 512×512 px: cele vizibile la pornire,
@@ -176,7 +214,9 @@ src/
 │   ├── world/               # hartă deterministă (seed fix): mapgen/ (overworld, interioare), regiuni,
 │   │                        #   catalog de obiecte (coliziuni, lumini, umbre), spawn.ts (poziții valide)
 │   ├── time/worldClock.ts   # ora și vremea, derivate din ceasul serverului
-│   ├── systems/             # Zone (uși, bannere), AnimatedTiles, Ambient, Lighting, Weather, Island
+│   ├── systems/             # Zone (uși, bannere), AnimatedTiles, Ambient, Lighting, Weather, Island, Farm
+│   ├── economy/             # catalog.ts (culturi, obiecte, prețuri, rețete), growth.ts, Economy.ts (tranzacții)
+│   ├── audio/sfx.ts         # efecte sonore sintetizate (Web Audio)
 │   ├── art/                 # pixel art procedural: personaje, natură, clădiri, interioare, teren, efecte
 │   └── input/               # tastatură + joystick virtual
 └── ui/                      # ecrane și HUD (React)
@@ -193,11 +233,30 @@ worlds/{worldId}/
   players/{uid} { name, appearance, x, y, dir, moving, updatedAt, emote }
   presence/{uid} { connections/{id}: true, lastSeen }
   state/island  { unlocked, by, updatedAt }     # Heart Island deblocată
-  state/{system}/...                            # sistemele viitoare (farming, crafting...)
+  state/wallet  { coins, since }                # portofelul comun (start 500, doar întregi ≥ 0)
+  state/farm/plots/{tx_ty} { t, c, p, g, u, w, f, s, h }   # pământ săpat, cultură, timestamp-uri
+  state/inventories/{uid} { started, items/{id}: n, tools/{hoe|can|axe|pick}: 1–4, energy {v, at}, water }
+  state/chests/{home|farm}/{id}: n             # cufere comune
+  state/nodes/{t|r|o}_{tx}_{ty} { until }       # copaci/pietre/minereuri epuizate până la
+  state/{system}/...                            # sistemele viitoare (animale, construcții, quest-uri)
 users/{uid}/worlds/{worldId} { name, joinedAt } # „Your worlds”
 ```
 
-### Cum adaugi farming, crafting, animale, construcții sau quest-uri
+**Reguli pentru economie** (`database.rules.json`, testate în `scripts/test-rules.mjs`):
+- `inventories/{uid}` poate fi scris doar de proprietarul lui. Contoarele sunt întregi între 1 și 999, cu
+  id-uri valide. Uneltele urcă exact câte un nivel, maxim 4. Energia e ≤ 100, apa ≤ 100.
+- `wallet`: nu poate fi șters. Pornește obligatoriu de la 500. Monedele sunt întregi ≥ 0 și cresc cu cel mult
+  50.000 pe scriere (vânzările mari se împart în pași).
+- Ploturile au chei de coordonate, culturile au id-uri valide, iar timestamp-urile nu pot fi în viitor (fără
+  culturi instant).
+- Cuferele sunt doar `home` și `farm`. Resursele au chei valide și nu pot fi blocate mai mult de 2 ore.
+- Orice altă secțiune din `state/` e respinsă: un sistem nou își adaugă propriile reguli.
+
+Tranzacțiile trec prin `GameNetwork.transactWorldState`. Când nu e nimic de schimbat, valoarea curentă e
+rescrisă în loc ca tranzacția să fie anulată, așa că serverul are mereu ultimul cuvânt, chiar dacă cache-ul
+local e gol sau vechi.
+
+### Cum adaugi animale, construcții sau quest-uri
 
 Fiecare funcționalitate devine un `GameSystem` (`src/game/systems/GameSystem.ts`) înregistrat în `WorldScene`:
 
@@ -210,10 +269,11 @@ curentă, zona vizibilă), își creează sprite-urile și input-ul și își si
 `worlds/{worldId}/state/{systemId}` cu `network.subscribeWorldState(id, cb)` / `network.setWorldState(id, value)`.
 `IslandSystem` e exemplul complet. Pași concreți pentru farming:
 
-1. Folosește `subscribeWorldState('farming', ...)` / `setWorldState('farming', ...)` (deja implementate în `WorldSession`).
-2. Adaugă reguli de validare sub `worlds/$worldId/state/farming` (scrierea e deja restrânsă la membri).
-3. Desenează culturile în `src/game/art/` și înregistrează texturile în `textures.ts`.
-4. Ferma îngrădită (sol `Ground.Soil`, regiunea `Region.Farm`) e deja pe hartă, pregătită pentru plantat.
+1. Folosește `subscribeWorldState('animals', ...)` / `setWorldState(...)` / `transactWorldState(...)`.
+2. Adaugă **obligatoriu** reguli sub `worlds/$worldId/state/animals` (cu `.write` pentru membri și validări),
+   altfel scrierile sunt respinse. Acoperă-le cu teste în `scripts/test-rules.mjs`.
+3. Desenează sprite-urile în `src/game/art/` și înregistrează texturile în `textures.ts`.
+4. Pentru obiecte și prețuri noi, extinde `economy/catalog.ts`. `FarmSystem` și `Economy` sunt exemplul complet.
 
 **Zone și sincronizare:** interioarele (casa, peștera) stau în același spațiu de coordonate, în dreapta hărții
 exterioare, așa că zona unui jucător rezultă din poziția lui. Înregistrarea sincronizată a jucătorului nu are
@@ -221,7 +281,8 @@ câmpuri noi, iar regulile publicate nu trebuie schimbate. Pozițiile salvate pe
 intrare (`world/spawn.ts`): dacă nu sunt pe un loc accesibil, jucătorul apare acasă.
 
 **Previzualizare grafică (doar în dezvoltare):** `npm run dev`, apoi `http://localhost:5173/?preview`, fără
-Firebase. Parametri: `x`, `y` (tile), `hour` (0–24), `rain` (0–1), `partner=1`, `island=1`. Exemplu:
+Firebase. Parametri: `x`, `y` (tile), `hour` (0–24), `rain` (0–1), `partner=1`, `island=1`, `rich=1` (rucsac
+plin de materiale și semințe), `hud=0`. Economia rulează local, în memorie. Exemplu:
 `/?preview&hour=21&x=137&y=72` arată satul seara. Ruta nu există în build-ul de producție.
 
 Obiectele statice noi (bancuri de lucru, țarcuri, clădiri) se adaugă în `world/objectCatalog.ts` (dimensiune,

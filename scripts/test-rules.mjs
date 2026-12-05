@@ -17,6 +17,7 @@ import {
   onValue,
   push,
   ref,
+  runTransaction,
   serverTimestamp,
   set,
   update,
@@ -227,6 +228,141 @@ await expectOk('owner sees the island unlock made by the partner, in realtime', 
 await expectOk('players inside the cottage/cave (interior coordinates) can be saved', () =>
   update(ref(owner.db, path(`players/${owner.uid}`)), { x: 2856, y: 266, dir: 'up', moving: false, updatedAt: serverTimestamp() }),
 );
+
+console.log('\nFarm economy: shared wallet');
+// the same transaction wrapper the game uses (WorldSession.transactWorldState): "no change" is
+// written back as the current value so the server always gets the final say
+async function tx(db, p, fn) {
+  let applied = false;
+  const r = await runTransaction(ref(db, p), (cur) => {
+    const next = fn(cur ?? null);
+    applied = next !== undefined;
+    return next === undefined ? (cur ?? null) : next;
+  });
+  return { committed: r.committed && applied, snapshot: r.snapshot };
+}
+// like the game, both clients keep the shared state subscribed
+const keepSynced = [owner, partner].map((c) => onValue(ref(c.db, path('state')), () => {}));
+const later = () => Date.now() + 10 * 60 * 1000;
+await expectDenied('a new wallet cannot start with more than 500 coins', () => set(ref(partner.db, path('state/wallet')), { coins: 100000 }));
+await expectDenied('stranger cannot create the wallet', () => set(ref(stranger.db, path('state/wallet')), { coins: 500 }));
+await expectOk('the couple starts with exactly 500 coins (transaction)', async () => {
+  const r = await runTransaction(ref(owner.db, path('state/wallet')), (cur) => (cur ? undefined : { coins: 500, since: Date.now() }));
+  if (!r.committed || r.snapshot.val().coins !== 500) throw new Error('wallet not created');
+});
+await expectDenied('coins cannot jump by more than 50,000 in one write', () => set(ref(owner.db, path('state/wallet/coins')), 60500));
+await expectDenied('coins cannot go negative', () => set(ref(owner.db, path('state/wallet/coins')), -1));
+await expectDenied('coins must be whole numbers', () => set(ref(owner.db, path('state/wallet/coins')), 500.5));
+await expectDenied('the wallet cannot be deleted (which would reset it)', () => set(ref(partner.db, path('state/wallet')), null));
+await expectDenied('stranger cannot touch the wallet', () => set(ref(stranger.db, path('state/wallet/coins')), 499));
+await expectOk('selling adds coins and the partner sees it', async () => {
+  const seen = waitFor(owner.db, path('state/wallet/coins'), (v) => v === 700);
+  await runTransaction(ref(partner.db, path('state/wallet')), (cur) => (cur ? { ...cur, coins: cur.coins + 200 } : cur));
+  await seen;
+});
+await expectOk('two simultaneous 400-coin purchases from 700: exactly one goes through', async () => {
+  const buy = (db) =>
+    tx(db, path('state/wallet'), (cur) => {
+      if (!cur) return undefined;
+      if (cur.coins < 400) return undefined;
+      return { ...cur, coins: cur.coins - 400 };
+    });
+  const [a, b] = await Promise.all([buy(owner.db), buy(partner.db)]);
+  const coins = (await get(ref(owner.db, path('state/wallet/coins')))).val();
+  if ([a, b].filter((r) => r.committed).length !== 1 || coins !== 300) throw new Error(`commits ${a.committed}/${b.committed}, coins ${coins}`);
+});
+
+console.log('\nFarm economy: personal inventories');
+const inv = (c) => path(`state/inventories/${c.uid}`);
+await expectOk('each player writes their own inventory (starter kit)', () =>
+  set(ref(owner.db, inv(owner)), {
+    started: true,
+    items: { seed_turnip: 10, seed_carrot: 5 },
+    tools: { hoe: 1, can: 1, axe: 1, pick: 1 },
+    energy: { v: 100, at: Date.now() },
+    water: 20,
+  }),
+);
+await expectDenied("the partner cannot change the owner's inventory", () => set(ref(partner.db, `${inv(owner)}/items/seed_turnip`), 999));
+await expectDenied("the partner cannot delete the owner's inventory", () => set(ref(partner.db, inv(owner)), null));
+await expectOk("the partner can see the owner's inventory", async () => {
+  if ((await get(ref(partner.db, inv(owner)))).val()?.items?.seed_turnip !== 10) throw new Error('not readable');
+});
+await expectDenied('item counts cannot be negative', () => set(ref(owner.db, `${inv(owner)}/items/wood`), -3));
+await expectDenied('item counts must be whole numbers', () => set(ref(owner.db, `${inv(owner)}/items/wood`), 1.5));
+await expectDenied('a stack cannot hold more than 999', () => set(ref(owner.db, `${inv(owner)}/items/wood`), 1000));
+await expectDenied('item ids must be well-formed', () => set(ref(owner.db, `${inv(owner)}/items/Bad-Id!`), 1));
+await expectDenied('tools cannot skip upgrade levels', () => set(ref(owner.db, `${inv(owner)}/tools/hoe`), 3));
+await expectDenied('tools cannot go beyond the gold level', () => set(ref(owner.db, `${inv(owner)}/tools/pick`), 5));
+await expectDenied('unknown tools are rejected', () => set(ref(owner.db, `${inv(owner)}/tools/sword`), 1));
+await expectOk('a tool upgrade goes up one level at a time', () => set(ref(owner.db, `${inv(owner)}/tools/hoe`), 2));
+await expectDenied('a tool cannot be downgraded', () => set(ref(owner.db, `${inv(owner)}/tools/hoe`), 1));
+await expectDenied('energy cannot exceed the maximum', () => set(ref(owner.db, `${inv(owner)}/energy`), { v: 500, at: Date.now() }));
+await expectDenied('the watering can cannot hold more than 100', () => set(ref(owner.db, `${inv(owner)}/water`), 150));
+await expectDenied('unknown inventory fields are rejected', () => set(ref(owner.db, `${inv(owner)}/coins`), 99999));
+await expectOk('crafting is one atomic transaction on the inventory', async () => {
+  await set(ref(owner.db, `${inv(owner)}/items/wood`), 1);
+  await set(ref(owner.db, `${inv(owner)}/items/stone`), 2);
+  const r = await tx(owner.db, inv(owner), (cur) => {
+    if (!cur || (cur.items?.wood ?? 0) < 1 || (cur.items?.stone ?? 0) < 2) return undefined;
+    const items = { ...cur.items, fertilizer: (cur.items.fertilizer ?? 0) + 2 };
+    delete items.wood;
+    delete items.stone;
+    return { ...cur, items };
+  });
+  const items = r.snapshot.val().items;
+  if (!r.committed || items.fertilizer !== 2 || items.wood || items.stone) throw new Error(JSON.stringify(items));
+});
+
+console.log('\nFarm economy: the shared farm');
+const plot = (k) => path(`state/farm/plots/${k}`);
+await expectOk('either player can till and plant a plot', async () => {
+  await set(ref(partner.db, plot('70_72')), { t: Date.now() });
+  await update(ref(owner.db, plot('70_72')), { c: 'turnip', p: Date.now(), g: 0, u: Date.now(), h: 0, w: Date.now() + 24 * 60 * 1000 });
+});
+await expectDenied('stranger cannot touch the farm', () => set(ref(stranger.db, plot('70_73')), { t: Date.now() }));
+await expectDenied('plot keys must be tile coordinates', () => set(ref(owner.db, plot('wallet')), { t: Date.now() }));
+await expectDenied('crop ids must be well-formed', () => update(ref(owner.db, plot('70_72')), { c: 'Turnip<script>' }));
+await expectDenied('plant time cannot be in the future (instant crops)', () => update(ref(owner.db, plot('70_72')), { p: later() }));
+await expectDenied('soil cannot stay watered for days', () => update(ref(owner.db, plot('70_72')), { w: Date.now() + 3 * 24 * 3600 * 1000 }));
+await expectDenied('a plot needs its till time', () => set(ref(owner.db, plot('71_72')), { c: 'turnip' }));
+await expectDenied('unknown plot fields are rejected', () => update(ref(owner.db, plot('70_72')), { gold: 5 }));
+await expectOk('both players harvest the same crop at once: only one gets it', async () => {
+  await set(ref(owner.db, plot('70_72')), { t: Date.now(), c: 'turnip', p: Date.now() - 600000, g: 600000, u: Date.now(), h: 0 });
+  const harvest = (db) => tx(db, plot('70_72'), (cur) => (cur?.c ? { t: cur.t } : undefined));
+  const [a, b] = await Promise.all([harvest(owner.db), harvest(partner.db)]);
+  const wins = [a, b].filter((r) => r.committed).length;
+  const left = (await get(ref(owner.db, plot('70_72')))).val();
+  if (wins !== 1 || left.c) throw new Error(`winners: ${wins}, plot: ${JSON.stringify(left)}`);
+});
+await expectOk('an empty plot can be filled back in', () => set(ref(owner.db, plot('70_72')), null));
+
+console.log('\nFarm economy: chests and resources');
+await expectOk('either player can store items in a shared chest', () => set(ref(partner.db, path('state/chests/farm/wood')), 12));
+await expectDenied('only the home and farm chests exist', () => set(ref(owner.db, path('state/chests/secret/wood')), 1));
+await expectDenied('chest counts cannot be negative', () => set(ref(owner.db, path('state/chests/farm/stone')), -2));
+await expectOk('two players taking the last 12 wood at once: only one succeeds', async () => {
+  const take = (db) =>
+    tx(db, path('state/chests/farm'), (cur) => {
+      if (!cur || (cur.wood ?? 0) < 12) return undefined;
+      const next = { ...cur };
+      delete next.wood;
+      return next;
+    });
+  const [a, b] = await Promise.all([take(owner.db), take(partner.db)]);
+  if ([a, b].filter((r) => r.committed).length !== 1) throw new Error('both took the wood');
+});
+await expectOk('a chopped tree is claimed once and respawns later', async () => {
+  const chop = (db) =>
+    tx(db, path('state/nodes/t_40_50'), (cur) => (cur && cur.until > Date.now() ? undefined : { until: Date.now() + 3600000 }));
+  const [a, b] = await Promise.all([chop(owner.db), chop(partner.db)]);
+  if ([a, b].filter((r) => r.committed).length !== 1) throw new Error('both got the wood');
+});
+await expectDenied('resource ids must be well-formed', () => set(ref(owner.db, path('state/nodes/x_1_1')), { until: Date.now() }));
+await expectDenied('a resource cannot be blocked for days', () => set(ref(owner.db, path('state/nodes/r_1_1')), { until: Date.now() + 5 * 24 * 3600000 }));
+await expectDenied('unknown state sections are rejected', () => set(ref(owner.db, path('state/cheats')), { coins: 1e9 }));
+await expectDenied('stranger cannot read inventories', () => get(ref(stranger.db, inv(owner))));
+keepSynced.forEach((off) => off());
 
 console.log('\nRealtime sync');
 await expectOk("owner receives partner's movement in realtime", async () => {

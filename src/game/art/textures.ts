@@ -3,6 +3,9 @@ import { appearanceKey } from '../../shared/appearance';
 import { EMOTES, type Appearance } from '../../shared/types';
 import { OBJECT_TYPES, OBJECTS, type ObjectType } from '../world/objectCatalog';
 import { drawAnimTiles } from './animArt';
+import { ALL_CROP_IDS, CROP_H, CROP_W, drawCropSheet, drawFertilizerSpecks, drawItemIcon, drawSprinkler, drawTargetCursor, drawTilledSoil, drawToolIcon } from './cropArt';
+import { makeCanvas, rect } from './pixel';
+import { ITEM_IDS, TOOLS } from '../economy/catalog';
 import { buildCharacterSheet, frameName, frameRect, IDLE_FRAMES, SHEET_COLS, SHEET_ROWS, WALK_FRAMES } from './characterArt';
 import {
   drawBirdSheet,
@@ -51,7 +54,23 @@ export const TEX = {
   heartSpark: 'heart-spark',
   butterfly: (i: number) => `butterfly-${i}`,
   bird: (i: number) => `bird-${i}`,
+  crop: (id: string) => `crop-${id}`,
+  item: (id: string) => `item-${id}`,
+  tool: (tool: string, level: number) => `tool-${tool}-${level}`,
+  soil: 'soil',
+  soilWet: 'soil-wet',
+  fertilized: 'fertilized',
+  sprinkler: 'sprinkler',
+  cursor: 'cursor',
+  chip: (kind: 'dirt' | 'wood' | 'stone' | 'water' | 'leaf') => `chip-${kind}`,
 } as const;
+
+function chip(color: string, light: string): HTMLCanvasElement {
+  const [canvas, ctx] = makeCanvas(3, 3);
+  rect(ctx, 0, 0, 3, 3, color);
+  rect(ctx, 0, 0, 1, 1, light);
+  return canvas;
+}
 
 export const BUTTERFLY_COLORS = ['#f7c6dc', '#fff1a8', '#c9b3f0', '#a8dcf0'];
 export const LEAF_COLORS = ['#c98a3c', '#b4692e', '#8aa83f', '#e0a04a'];
@@ -116,6 +135,28 @@ export function registerStaticTextures(scene: Phaser.Scene): void {
   addCanvas(scene, TEX.animTiles, drawAnimTiles());
   BUTTERFLY_COLORS.forEach((color, i) => twoFrameAnim(scene, TEX.butterfly(i), drawButterflySheet(color), 7, 6, 7));
   BIRDS.forEach(([body, wing], i) => twoFrameAnim(scene, TEX.bird(i), drawBirdSheet(body, wing), 9, 6, 6));
+  registerFarmTextures(scene);
+}
+
+function registerFarmTextures(scene: Phaser.Scene): void {
+  for (const id of ALL_CROP_IDS) {
+    const tex = addCanvas(scene, TEX.crop(id), drawCropSheet(id));
+    if (tex) for (let f = 0; f < 5; f++) tex.add(String(f), 0, f * CROP_W, 0, CROP_W, CROP_H);
+  }
+  for (const id of ITEM_IDS) addCanvas(scene, TEX.item(id), drawItemIcon(id));
+  for (const t of TOOLS) for (let l = 1; l <= 4; l++) addCanvas(scene, TEX.tool(t, l), drawToolIcon(t, l));
+  addCanvas(scene, TEX.soil, drawTilledSoil(false));
+  addCanvas(scene, TEX.soilWet, drawTilledSoil(true));
+  addCanvas(scene, TEX.fertilized, drawFertilizerSpecks());
+  const [sp, spCtx] = makeCanvas(16, 16);
+  drawSprinkler(spCtx);
+  addCanvas(scene, TEX.sprinkler, sp);
+  addCanvas(scene, TEX.cursor, drawTargetCursor());
+  addCanvas(scene, TEX.chip('dirt'), chip('#6b4428', '#9a6a44'));
+  addCanvas(scene, TEX.chip('wood'), chip('#a8703f', '#e0b07a'));
+  addCanvas(scene, TEX.chip('stone'), chip('#787181', '#b0a9b6'));
+  addCanvas(scene, TEX.chip('water'), chip('#5aa9d6', '#d6f4fc'));
+  addCanvas(scene, TEX.chip('leaf'), chip('#4f9e45', '#8fd46a'));
 }
 
 export function walkAnimKey(textureKey: string, dir: string): string {

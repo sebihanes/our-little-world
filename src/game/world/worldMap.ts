@@ -52,6 +52,18 @@ export interface IslandInfo {
   planks: Array<{ x: number; y: number }>;
 }
 
+/** Something the player can use with the interact key (E). */
+export interface Interactable {
+  id: string;
+  kind: 'bin' | 'chest' | 'bed' | 'shop';
+  /** World px point to stand near. */
+  x: number;
+  y: number;
+  label: string;
+  chest?: 'home' | 'farm';
+  shop?: 'general' | 'flowers';
+}
+
 export interface WorldMap {
   width: number;
   height: number;
@@ -68,6 +80,7 @@ export interface WorldMap {
   doors: Door[];
   zones: Record<ZoneId, ZoneDef>;
   island: IslandInfo;
+  interactables: Interactable[];
   home: { x: number; y: number };
   overworld: { width: number; height: number };
 }
@@ -171,10 +184,23 @@ function generate(): WorldMap {
     },
   ];
 
+  const interactables: Interactable[] = [];
+  for (const o of b.objects) {
+    const region = b.region[Math.floor((o.y - 4) / TILE) * width + Math.floor(o.x / TILE)];
+    const id = `${o.type}-${o.x}-${o.y}`;
+    if (o.type === 'shippingBin') interactables.push({ id, kind: 'bin', x: o.x, y: o.y + 4, label: 'Ship' });
+    else if (o.type === 'bed') interactables.push({ id, kind: 'bed', x: o.x, y: o.y + 4, label: 'Sleep' });
+    else if (o.type === 'chest' && region === Region.Farm) interactables.push({ id, kind: 'chest', chest: 'farm', x: o.x, y: o.y + 4, label: 'Chest' });
+    else if (o.type === 'chest' && region === Region.HouseInside) interactables.push({ id, kind: 'chest', chest: 'home', x: o.x, y: o.y + 4, label: 'Chest' });
+    else if (o.type === 'generalStore') interactables.push({ id, kind: 'shop', shop: 'general', x: o.x, y: o.y + 8, label: 'Shop' });
+    else if (o.type === 'flowerShop') interactables.push({ id, kind: 'shop', shop: 'flowers', x: o.x, y: o.y + 8, label: 'Shop' });
+  }
+
   return {
     width,
     height,
     tile: TILE,
+    interactables,
     ground: b.ground,
     region: b.region,
     blocked,

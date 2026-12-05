@@ -102,6 +102,11 @@ function blockWeather(block: number): { rain: number; storm: boolean; clouds: nu
   return { rain: 0, storm: false, clouds: hash2(block, 5, 9093) * 0.7 };
 }
 
+/** True when the weather block is a rainy one (crops count as watered). */
+export function isRainBlock(block: number): boolean {
+  return hash2(block, 17, 9091) < TIME.rainChance;
+}
+
 export function weatherAt(serverMs: number): Weather {
   const block = Math.floor(serverMs / TIME.weatherBlockMs);
   const into = serverMs - block * TIME.weatherBlockMs;
