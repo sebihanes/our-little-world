@@ -85,16 +85,17 @@ const WEATHER_LABEL: Record<ClockEvent['weather'], string> = {
 export function ClockWidget() {
   const clock = useGameEvent<ClockEvent | null>(GameEvent.Clock, null);
   if (!clock) return null;
+  const label = clock.snow ? 'Snow' : WEATHER_LABEL[clock.weather];
   const night = clock.phase === 'night' || (clock.phase === 'dusk' && clock.hour > 20);
   const icon: PixelIconName =
     clock.weather === 'storm' ? 'storm' : clock.weather === 'rain' ? 'rain' : clock.weather === 'cloudy' ? 'cloud' : night ? 'moon' : 'sun';
   return (
-    <div className="clock" title={`${WEATHER_LABEL[clock.weather]}, day ${clock.day}`}>
+    <div className="clock" title={`${label}, day ${clock.day}`}>
       <PixelIcon name={icon} scale={3} />
       <div className="clock__text">
         <span className="clock__time">{formatHour(clock.hour)}</span>
         <span className="clock__day">
-          Day {clock.day} · {WEATHER_LABEL[clock.weather]}
+          Day {clock.day} · {label}
         </span>
       </div>
     </div>

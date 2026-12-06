@@ -53,6 +53,66 @@ const ICONS: Record<EmoteType, { grid: string[]; colors: Record<string, string> 
     ],
     colors: { P: '#f48fb8', Y: '#ffe27a', G: '#5b9442' },
   },
+  hug: {
+    grid: [
+      'A.......A',
+      'A.HH.HH.A',
+      'AHLHHHHHA',
+      'A.HHHHH.A',
+      '.A.HHH.A.',
+      '..A.H.A..',
+    ],
+    colors: { H: '#e8506a', L: '#ffb3c2', A: '#e0a878' },
+  },
+  kiss: {
+    grid: [
+      '..LL.LL..',
+      '.LWLLLLL.',
+      'LLLDDDLLL',
+      '.LLLLLLL.',
+      '..LLLLL..',
+      '.........',
+      '......H.H',
+      '.......H.',
+    ],
+    colors: { L: '#e8506a', D: '#a83248', W: '#ffc2cf', H: '#f48fb8' },
+  },
+  dance: {
+    grid: [
+      'S...NNNN.',
+      '....N..N.',
+      '.S..N..N.',
+      '..NNN.NNN',
+      '.NNNN.NNN',
+      '..NN...N.',
+      'S........',
+    ],
+    colors: { N: '#e8716a', S: '#f2b630' },
+  },
+  fireworks: {
+    grid: [
+      '..Y.R.Y..',
+      'R..YRY..R',
+      '.Y.RRR.Y.',
+      'RRRRYRRRR',
+      '.Y.RRR.Y.',
+      'R..YRY..R',
+      '..Y.R.Y..',
+    ],
+    colors: { R: '#e8506a', Y: '#f2b630' },
+  },
+  call: {
+    grid: [
+      '.W..R..W.',
+      'W...R...W',
+      'W...R...W',
+      '.W..R..W.',
+      '....R....',
+      '.........',
+      '....R....',
+    ],
+    colors: { R: '#e8506a', W: '#6fa8dc' },
+  },
 };
 
 export const EMOTE_BUBBLE = { w: 17, h: 17 };
@@ -270,5 +330,74 @@ export function drawHeartSpark(): HTMLCanvasElement {
   rect(ctx, 1, 2, 3, 1, '#ff8fb0');
   rect(ctx, 2, 3, 1, 1, '#ff8fb0');
   rect(ctx, 1, 1, 1, 1, '#ffffff');
+  return canvas;
+}
+
+// ------------------------------------------------------------------ couple & sky
+
+export function drawNote(): HTMLCanvasElement {
+  const [canvas, ctx] = makeCanvas(6, 7);
+  rect(ctx, 3, 0, 3, 1, '#ffffff');
+  rect(ctx, 3, 0, 1, 5, '#ffffff');
+  rect(ctx, 5, 0, 1, 2, '#ffffff');
+  rect(ctx, 0, 4, 3, 2, '#ffffff');
+  rect(ctx, 1, 6, 1, 1, '#ffffff');
+  return canvas;
+}
+
+export function drawSnowflake(): HTMLCanvasElement {
+  const [canvas, ctx] = makeCanvas(5, 5);
+  rect(ctx, 2, 0, 1, 5, 'rgba(255,255,255,0.95)');
+  rect(ctx, 0, 2, 5, 1, 'rgba(255,255,255,0.95)');
+  rect(ctx, 1, 1, 1, 1, 'rgba(255,255,255,0.6)');
+  rect(ctx, 3, 3, 1, 1, 'rgba(255,255,255,0.6)');
+  rect(ctx, 3, 1, 1, 1, 'rgba(255,255,255,0.6)');
+  rect(ctx, 1, 3, 1, 1, 'rgba(255,255,255,0.6)');
+  return canvas;
+}
+
+/** A white festive bulb; tinted per light. */
+export function drawBulb(): HTMLCanvasElement {
+  const [canvas, ctx] = makeCanvas(3, 4);
+  rect(ctx, 1, 0, 1, 1, '#5a4652');
+  rect(ctx, 0, 1, 3, 2, '#ffffff');
+  rect(ctx, 1, 3, 1, 1, '#ffffff');
+  return canvas;
+}
+
+/** Head of a shooting star (the tail is drawn live). */
+export function drawStar(): HTMLCanvasElement {
+  const [canvas, ctx] = makeCanvas(7, 7);
+  rect(ctx, 3, 0, 1, 7, 'rgba(255,248,214,0.7)');
+  rect(ctx, 0, 3, 7, 1, 'rgba(255,248,214,0.7)');
+  rect(ctx, 2, 2, 3, 3, '#fff8d6');
+  rect(ctx, 3, 3, 1, 1, '#ffffff');
+  return canvas;
+}
+
+/** Soft rainbow arc, drawn smooth (it's a sky effect, not a sprite). */
+export function drawRainbow(w = 320, h = 170): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const bands = ['#ff6a7a', '#ffa25a', '#ffe27a', '#8fdc7a', '#6fc3ff', '#9a8aff', '#d08aff'];
+  const r0 = h - 6;
+  const band = 6;
+  bands.forEach((c, i) => {
+    ctx.beginPath();
+    ctx.strokeStyle = c;
+    ctx.lineWidth = band;
+    ctx.arc(w / 2, h, r0 - i * band, Math.PI, 0);
+    ctx.stroke();
+  });
+  // fade the ends into the sky
+  ctx.globalCompositeOperation = 'destination-out';
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
   return canvas;
 }

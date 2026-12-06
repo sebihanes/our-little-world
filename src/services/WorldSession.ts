@@ -52,6 +52,7 @@ export class WorldSession implements GameNetwork {
   private flushTimer: number | undefined;
 
   private serverOffset = 0;
+  private createdAt: number | null = null;
   private players: Record<string, PlayerRecord> = {};
   private presence: Record<string, PresenceRecord> = {};
   private slots: WorldSlots = {};
@@ -96,6 +97,14 @@ export class WorldSession implements GameNetwork {
 
   serverNow(): number {
     return Date.now() + this.serverOffset;
+  }
+
+  partnerUid(): string | null {
+    return this.partnerInfo()?.uid ?? null;
+  }
+
+  worldCreatedAt(): number | null {
+    return this.createdAt;
   }
 
   /** Which map this world uses: 'wild' (created after the start-from-scratch update) or 'classic'. */
@@ -185,6 +194,12 @@ export class WorldSession implements GameNetwork {
 
   private start(): void {
     const { db, worldId } = this;
+
+    void get(ref(db, `${paths.meta(worldId)}/createdAt`))
+      .then((snap) => {
+        if (typeof snap.val() === 'number') this.createdAt = snap.val() as number;
+      })
+      .catch(() => undefined);
 
     this.unsubs.push(
       onValue(ref(db, '.info/connected'), (snap) => {

@@ -9,8 +9,14 @@ export interface Appearance {
   accessory: number;
 }
 
-export type EmoteType = 'heart' | 'happy' | 'music' | 'flower';
-export const EMOTES: readonly EmoteType[] = ['heart', 'happy', 'music', 'flower'];
+export type BasicEmote = 'heart' | 'happy' | 'music' | 'flower';
+/** Couple moves unlock with the bond level; 'call' pings the partner from anywhere. */
+export type CoupleMove = 'hug' | 'kiss' | 'dance' | 'fireworks';
+export type EmoteType = BasicEmote | CoupleMove | 'call';
+/** The four everyday emotes (keys Z X C V). */
+export const EMOTES: readonly BasicEmote[] = ['heart', 'happy', 'music', 'flower'];
+export const COUPLE_MOVES: readonly CoupleMove[] = ['hug', 'kiss', 'dance', 'fireworks'];
+export const ALL_EMOTES: readonly EmoteType[] = [...EMOTES, ...COUPLE_MOVES, 'call'];
 
 export interface EmoteEvent {
   type: EmoteType;

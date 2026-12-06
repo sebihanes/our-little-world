@@ -533,6 +533,32 @@ function seedPacket(ctx: Ctx, c: CropDef): void {
 }
 
 const MATERIAL_ICONS: Record<string, (ctx: Ctx) => void> = {
+  stardust: (ctx) => {
+    disc(ctx, 8, 10, 4, '#7a64c8');
+    disc(ctx, 7, 9, 3, '#a990e8');
+    for (const [x, y, c] of [
+      [5, 4, '#fff4b0'],
+      [11, 3, '#ffffff'],
+      [12, 8, '#fff4b0'],
+      [3, 8, '#ffffff'],
+      [8, 9, '#ffffff'],
+      [6, 11, '#fff4b0'],
+    ] as Array<[number, number, string]>) {
+      px(ctx, x, y, c);
+    }
+  },
+  wishStar: (ctx) => {
+    const c = 8;
+    rect(ctx, c - 1, 1, 2, 14, '#f2b630');
+    rect(ctx, 1, c - 1, 14, 2, '#f2b630');
+    disc(ctx, c, c, 4, '#f2b630');
+    disc(ctx, c, c, 3, '#ffe27a');
+    rect(ctx, c - 1, c - 2, 2, 1, '#fff9d8');
+    px(ctx, c - 2, c + 1, '#3b2733');
+    px(ctx, c + 1, c + 1, '#3b2733');
+    px(ctx, c - 3, c + 2, '#ff9ab0');
+    px(ctx, c + 2, c + 2, '#ff9ab0');
+  },
   wood: (ctx) => {
     for (const [y, x] of [
       [9, 2],

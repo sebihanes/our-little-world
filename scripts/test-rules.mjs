@@ -489,6 +489,111 @@ await expectOk('at world level 10 the house extension is allowed', async () => {
   if (!r.committed || r.snapshot.val().house !== 2) throw new Error(JSON.stringify(r.snapshot.val()));
 });
 await expectDenied('an extended house cannot shrink back', () => set(ref(owner.db, wpath('state/world/house')), 1));
+
+console.log('\nCouple: days together, bond, letters, wishes, album');
+const today = new Date().toISOString().slice(0, 10);
+await expectOk('each player marks the day they played (claims the daily gift)', async () => {
+  const r = await tx(owner.db, path(`state/days/${today}/${owner.uid}`), (cur) => (cur ? undefined : true));
+  if (!r.committed) throw new Error('not committed');
+});
+await expectOk('claiming again is a harmless no-op (the gift is not given twice)', async () => {
+  const r = await tx(owner.db, path(`state/days/${today}/${owner.uid}`), (cur) => (cur ? undefined : true));
+  if (r.committed) throw new Error('claimed twice');
+});
+await expectDenied('you cannot mark a day for your partner', () => set(ref(owner.db, path(`state/days/${today}/${partner.uid}`)), true));
+await expectDenied('day keys must be dates', () => set(ref(owner.db, path(`state/days/yesterday/${owner.uid}`)), true));
+await expectDenied('played days cannot be erased', () => set(ref(owner.db, path(`state/days/${today}/${owner.uid}`)), null));
+await expectDenied('stranger cannot mark days', () => set(ref(stranger.db, path(`state/days/${today}/${stranger.uid}`)), true));
+
+const bond = path('state/bond');
+await expectOk('bond XP grows in small steps', async () => {
+  const r = await tx(partner.db, bond, (cur) => ({ xp: (cur?.xp ?? 0) + 60 }));
+  if (!r.committed) throw new Error('not committed');
+});
+await expectDenied('bond XP cannot jump by more than 60', () => set(ref(owner.db, bond), { xp: 200 }));
+await expectDenied('bond XP never goes down', () => set(ref(owner.db, bond), { xp: 10 }));
+await expectDenied('the bond cannot be deleted', () => set(ref(owner.db, bond), null));
+await expectDenied('stranger cannot touch the bond', () => set(ref(stranger.db, bond), { xp: 61 }));
+
+const letter = (id) => path(`state/letters/${id}`);
+const L1 = 'lmail000001';
+const L2 = 'lmail000002';
+await expectOk('owner sends a letter with a gift; the partner receives it in realtime', async () => {
+  const seen = waitFor(partner.db, letter(L1), (v) => v?.text === 'I love you');
+  await set(ref(owner.db, letter(L1)), { from: owner.uid, to: partner.uid, text: 'I love you', at: Date.now(), item: 'tulip', n: 3 });
+  await seen;
+});
+await expectOk('a plain letter without a gift', () =>
+  set(ref(owner.db, letter(L2)), { from: owner.uid, to: partner.uid, text: 'See you tonight', at: Date.now() }),
+);
+await expectDenied('nobody can write a letter to themselves', () =>
+  set(ref(owner.db, letter('lmail000003')), { from: owner.uid, to: owner.uid, text: 'hi', at: Date.now() }),
+);
+await expectDenied('letters only go to the other member', () =>
+  set(ref(owner.db, letter('lmail000004')), { from: owner.uid, to: stranger.uid, text: 'hi', at: Date.now() }),
+);
+await expectDenied('you cannot sign a letter with the partner name', () =>
+  set(ref(owner.db, letter('lmail000005')), { from: partner.uid, to: owner.uid, text: 'hi', at: Date.now() }),
+);
+await expectDenied('letters are at most 280 characters', () =>
+  set(ref(owner.db, letter('lmail000006')), { from: owner.uid, to: partner.uid, text: 'x'.repeat(281), at: Date.now() }),
+);
+await expectDenied('stranger cannot write letters', () =>
+  set(ref(stranger.db, letter('lmail000007')), { from: stranger.uid, to: owner.uid, text: 'hi', at: Date.now() }),
+);
+await expectDenied('a sent letter cannot be rewritten by the sender', () => set(ref(owner.db, `${letter(L1)}/text`), 'never mind'));
+await expectDenied('the sender cannot take the gift back out', () => set(ref(owner.db, `${letter(L1)}/claimed`), true));
+await expectDenied('the sender cannot delete a sent letter', () => set(ref(owner.db, letter(L1)), null));
+await expectDenied('the recipient cannot change what the letter says', () => set(ref(partner.db, `${letter(L1)}/text`), 'edited'));
+await expectDenied('the recipient cannot add a gift to an empty envelope', () => update(ref(partner.db, letter(L2)), { item: 'gold', n: 99 }));
+await expectDenied('the recipient cannot throw away a gift letter before unwrapping it', () => set(ref(partner.db, letter(L1)), null));
+await expectOk('the recipient marks a letter as read', () => set(ref(partner.db, `${letter(L2)}/read`), true));
+await expectOk('the recipient unwraps the gift exactly once (transaction)', async () => {
+  const claim = () => tx(partner.db, letter(L1), (cur) => (cur && !cur.claimed ? { ...cur, claimed: true, read: true } : undefined));
+  const a = await claim();
+  const b = await claim();
+  if (!a.committed || b.committed) throw new Error(`commits ${a.committed}/${b.committed}`);
+});
+await expectDenied('an unwrapped gift cannot be wrapped again', () => set(ref(partner.db, `${letter(L1)}/claimed`), false));
+await expectOk('the recipient can throw away an unwrapped letter', () => set(ref(partner.db, letter(L1)), null));
+
+await expectOk('couple moves are valid emotes', () =>
+  update(ref(owner.db, path(`players/${owner.uid}`)), { emote: { type: 'hug', at: serverTimestamp() } }),
+);
+await expectDenied('unknown emotes are rejected', () =>
+  update(ref(owner.db, path(`players/${owner.uid}`)), { emote: { type: 'slap', at: serverTimestamp() } }),
+);
+
+const slot = Math.floor(Date.now() / 1000);
+await expectOk('a wish on a shooting star is recorded once', async () => {
+  const a = await tx(owner.db, path(`state/wishes/${owner.uid}/${slot}`), (cur) => (cur ? undefined : true));
+  const b = await tx(owner.db, path(`state/wishes/${owner.uid}/${slot}`), (cur) => (cur ? undefined : true));
+  if (!a.committed || b.committed) throw new Error(`commits ${a.committed}/${b.committed}`);
+});
+await expectDenied('you cannot wish for your partner', () => set(ref(owner.db, path(`state/wishes/${partner.uid}/${slot}`)), true));
+await expectDenied('wish slots are star times', () => set(ref(owner.db, path(`state/wishes/${owner.uid}/abc`)), true));
+await expectOk('old wishes can be tidied up by their owner', () => set(ref(owner.db, path(`state/wishes/${owner.uid}/${slot}`)), null));
+
+await expectOk('the first finder is remembered in the album', async () => {
+  const r = await tx(owner.db, path('state/album/carrot'), (cur) => (cur ? undefined : { by: owner.uid, at: Date.now() }));
+  if (!r.committed) throw new Error('not committed');
+});
+await expectOk('finding it again changes nothing (no-op rewrite is allowed)', async () => {
+  const r = await tx(partner.db, path('state/album/carrot'), (cur) => (cur ? undefined : { by: partner.uid, at: Date.now() }));
+  if (r.committed || r.snapshot.val().by !== owner.uid) throw new Error(JSON.stringify(r.snapshot.val()));
+});
+await expectDenied('an album entry cannot be stolen', () => set(ref(partner.db, path('state/album/carrot/by')), partner.uid));
+await expectDenied('you cannot credit a find to someone else', () =>
+  set(ref(owner.db, path('state/album/salmon')), { by: partner.uid, at: Date.now() }),
+);
+await expectDenied('stranger cannot write the album', () => set(ref(stranger.db, path('state/album/koi')), { by: stranger.uid, at: Date.now() }));
+await expectOk('an album milestone is claimed once', async () => {
+  const a = await tx(owner.db, path('state/albumClaims/m5'), (cur) => (cur ? undefined : true));
+  const b = await tx(partner.db, path('state/albumClaims/m5'), (cur) => (cur ? undefined : true));
+  if (!a.committed || b.committed) throw new Error(`commits ${a.committed}/${b.committed}`);
+});
+await expectDenied('a claimed milestone cannot be reset', () => set(ref(owner.db, path('state/albumClaims/m5')), null));
+await expectDenied('milestone keys are checked', () => set(ref(owner.db, path('state/albumClaims/5')), true));
 keepSynced.forEach((off) => off());
 
 console.log('\nRealtime sync');

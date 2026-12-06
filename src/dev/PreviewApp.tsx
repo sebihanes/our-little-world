@@ -1,5 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import { Economy } from '../game/economy/Economy';
+import { Couple } from '../game/economy/Couple';
+import { setDateOverride } from '../game/time/calendar';
+import { setForceStars } from '../game/systems/SkySystem';
+import { CelebrationBanner, CoupleBadge, PartnerCompass, PhotoMode, StarButton, UsButtons, UsPanel } from '../ui/components/CoupleHud';
 import { FarmHud } from '../ui/components/FarmHud';
 import { EmoteBar } from '../ui/components/EmoteBar';
 import { PhaserGame } from '../game/PhaserGame';
@@ -15,6 +19,8 @@ import { VirtualJoystick } from '../ui/components/VirtualJoystick';
  * network, so the art can be checked without Firebase. Query params:
  *   x, y (tiles)  start position     hour (0–24)  pin the clock     rain (0–1)  pin the weather
  *   partner=1     show a partner next to you     island=1  start with Heart Island open
+ *   date=YYYY-MM-DD  pretend it's that day (festivals)   age=N  world created N days ago
+ *   star=1        a shooting star every few seconds
  */
 class FakeNetwork implements GameNetwork {
   readonly worldId = 'preview';
@@ -65,6 +71,13 @@ class FakeNetwork implements GameNetwork {
   }
   serverNow(): number {
     return Date.now();
+  }
+  partnerUid(): string | null {
+    return this.params.get('partner') === '1' ? 'partner' : null;
+  }
+  /** ?age=N pretends the world was created N days ago (anniversaries). */
+  worldCreatedAt(): number | null {
+    return Date.now() - Number(this.params.get('age') ?? 3) * 86_400_000;
   }
   private read(path: string): unknown {
     let cur: unknown = this.root;
@@ -126,19 +139,29 @@ export function PreviewApp() {
     setClockOverride(hour || rain ? { hour: hour ? Number(hour) : undefined, rain: rain ? Number(rain) : undefined } : null);
     // ?wild=1 previews a freshly created (start-from-scratch) world
     setWorldVariant(params.get('wild') === '1' ? 'wild' : 'classic');
+    setDateOverride(params.get('date'));
+    setForceStars(params.get('star') === '1');
     return new FakeNetwork(params);
   }, [params]);
   const economy = useMemo(() => new Economy(network, params.get('wild') === '1' ? 'wild' : 'classic'), [network, params]);
+  const couple = useMemo(() => new Couple(network, economy), [network, economy]);
   useEffect(() => {
     void economy.start().then(() => {
       // a richer bag for checking the art: ?rich=1
       if (params.get('rich') === '1') void economy.give({ wood: 20, stone: 30, copper: 12, iron: 8, gold: 4, crystal: 3, seed_pumpkin: 5, seed_rose: 5, seed_corn: 5, fertilizer: 4, sprinkler: 2, tomato: 3, lettuce: 2 });
+      // ?bond=N previews the couple at that bond level
+      const bond = Number(params.get('bond') ?? 0);
+      if (bond > 1) void network.transactWorldState('bond', () => ({ xp: 25 * (bond - 1) ** 2 + 25 * (bond - 1) }));
+      void couple.start();
     });
-    return () => economy.dispose();
-  }, [economy, params]);
+    return () => {
+      couple.dispose();
+      economy.dispose();
+    };
+  }, [economy, couple, network, params]);
   return (
     <div className="game-screen">
-      <PhaserGame network={network} economy={economy} />
+      <PhaserGame network={network} economy={economy} couple={couple} />
       <div className="vignette" aria-hidden />
       {params.get('hud') !== '0' && (
         <div className="hud hud--side">
@@ -149,8 +172,23 @@ export function PreviewApp() {
       <RegionBanner />
       <HintToast />
       <VirtualJoystick />
-      <EmoteBar />
+      <EmoteBar bondLevel={Number(params.get('bond') ?? 1)} />
       {params.get('hud') !== '0' && <FarmHud economy={economy} />}
+      {params.get('hud') !== '0' && (
+        <div className="hud hud--top">
+          <div className="hud__left">
+            <CoupleBadge couple={couple} />
+          </div>
+          <div className="hud__menu">
+            <UsButtons couple={couple} />
+          </div>
+        </div>
+      )}
+      <PartnerCompass />
+      <StarButton />
+      <UsPanel couple={couple} economy={economy} partnerName="Partner" />
+      <PhotoMode worldName="Preview World" names="You & Partner" couple={couple} />
+      <CelebrationBanner />
     </div>
   );
 }

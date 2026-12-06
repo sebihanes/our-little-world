@@ -41,7 +41,48 @@ export const GameEvent = {
   Fishing: 'fishing',
   /** UI → game: a panel is open, so keyboard input should not move the player (payload: boolean). */
   UiBusy: 'ui-busy',
+  /** anything → UI: a big moment worth a banner (payload: CelebrateEvent). */
+  Celebrate: 'celebrate',
+  /** UI → game: take a photo (no payload). game → UI: SnapshotReady (payload: PhotoEvent | null). */
+  Snapshot: 'snapshot',
+  SnapshotReady: 'snapshot-ready',
+  /** game → UI: where the partner is relative to the screen (payload: CompassEvent | null). */
+  Compass: 'compass',
+  /** game → UI: a shooting star is in the sky right now (payload: StarEvent | null). */
+  Star: 'star',
+  /** UI → game: make a wish on the current star (no payload). */
+  Wish: 'wish',
 } as const;
+
+export type CelebrateKind = 'gift' | 'bond' | 'letter' | 'anniversary' | 'festival' | 'wish' | 'call';
+
+export interface CelebrateEvent {
+  kind: CelebrateKind;
+  title: string;
+  lines?: string[];
+}
+
+export interface PhotoEvent {
+  image: HTMLImageElement | HTMLCanvasElement;
+  /** Region shown in the photo, for the caption. */
+  place: string;
+}
+
+export interface CompassEvent {
+  /** Angle from the screen centre to the partner, radians (0 = right). */
+  angle: number;
+  /** Distance in tiles. */
+  tiles: number;
+  name: string;
+  /** Partner is in another zone (inside a house or cave). */
+  elsewhere: string | null;
+}
+
+export interface StarEvent {
+  slot: number;
+  shower: boolean;
+  wished: boolean;
+}
 
 export interface PromptEvent {
   label: string;
@@ -70,7 +111,8 @@ export type PanelEvent =
   | { panel: 'progress' }
   | { panel: 'shop'; shop: 'general' | 'flowers' }
   | { panel: 'chest'; chest: string }
-  | { panel: 'ship' };
+  | { panel: 'ship' }
+  | { panel: 'us'; tab?: 'letters' | 'album' | 'bond' };
 
 export interface MinimapMarker {
   x: number;
@@ -92,4 +134,6 @@ export interface ClockEvent {
   day: number;
   weather: 'clear' | 'cloudy' | 'rain' | 'storm';
   phase: 'dawn' | 'day' | 'dusk' | 'night';
+  /** Winter: rain and grey skies fall as snow. */
+  snow?: boolean;
 }

@@ -20,7 +20,12 @@ export type Sfx =
   | 'upgrade'
   | 'eat'
   | 'open'
-  | 'pop';
+  | 'pop'
+  | 'star'
+  | 'wish'
+  | 'boom'
+  | 'letter'
+  | 'shutter';
 
 const KEY = 'olw-sound-muted';
 let ctx: AudioContext | null = null;
@@ -179,6 +184,27 @@ export function play(name: Sfx): void {
     case 'open':
       tone(330, 0.08, 'triangle', 0.15);
       tone(494, 0.1, 'triangle', 0.13, 0.06);
+      break;
+    case 'star':
+      // a soft descending glissando, like a star falling
+      tone(2093, 0.9, 'sine', 0.05, 0, 1046);
+      tone(3136, 0.6, 'sine', 0.03, 0.05, 1568);
+      break;
+    case 'wish':
+      notes(784, [0, 4, 7, 11, 14]).forEach((f, i) => tone(f, 0.5, 'sine', 0.08, i * 0.09));
+      break;
+    case 'boom':
+      noise(0.5, 220, 0.6, 0.35);
+      noise(0.3, 1600, 1.2, 0.12, 0.05);
+      break;
+    case 'letter':
+      noise(0.18, 3200, 1.5, 0.12);
+      tone(880, 0.12, 'triangle', 0.1, 0.12);
+      tone(1175, 0.16, 'triangle', 0.1, 0.2);
+      break;
+    case 'shutter':
+      noise(0.05, 4000, 2, 0.35);
+      noise(0.07, 2200, 2, 0.25, 0.08);
       break;
   }
 }

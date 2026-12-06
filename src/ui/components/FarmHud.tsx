@@ -324,6 +324,8 @@ export function FarmPanels({ economy }: { economy: Economy }) {
   const [panel, setPanel] = useState<PanelEvent | null>(null);
   useEffect(() => {
     const on = (p: PanelEvent) =>
+      // the "Us" panel (letters, album, bond) lives in CoupleHud
+      p.panel !== "us" &&
       setPanel((cur) =>
         cur && cur.panel === p.panel && TOGGLE_PANELS.has(p.panel) ? null : p,
       );

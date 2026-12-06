@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { appearanceKey } from '../../shared/appearance';
-import { EMOTES, type Appearance } from '../../shared/types';
+import { ALL_EMOTES, type Appearance } from '../../shared/types';
 import { OBJECT_TYPES, OBJECTS, type ObjectType } from '../world/objectCatalog';
 import { drawAnimTiles } from './animArt';
 import { ALL_CROP_IDS, CROP_H, CROP_W, drawCropSheet, drawFertilizerSpecks, drawItemIcon, drawSprinkler, drawTargetCursor, drawTilledSoil, drawToolIcon } from './cropArt';
@@ -11,6 +11,11 @@ import { ANIMAL_SIZE, drawAnimalSheet, drawBobber, drawRodIcon } from './progres
 import { buildCharacterSheet, frameName, frameRect, IDLE_FRAMES, SHEET_COLS, SHEET_ROWS, WALK_FRAMES } from './characterArt';
 import {
   drawBirdSheet,
+  drawBulb,
+  drawNote,
+  drawRainbow,
+  drawSnowflake,
+  drawStar,
   drawButterflySheet,
   drawCloudShadow,
   drawEmoteBubble,
@@ -67,6 +72,11 @@ export const TEX = {
   fertilized: 'fertilized',
   sprinkler: 'sprinkler',
   cursor: 'cursor',
+  note: 'note',
+  snowflake: 'snowflake',
+  bulb: 'bulb',
+  star: 'shooting-star',
+  rainbow: 'rainbow',
   chip: (kind: 'dirt' | 'wood' | 'stone' | 'water' | 'leaf') => `chip-${kind}`,
 } as const;
 
@@ -120,7 +130,7 @@ export function registerStaticTextures(scene: Phaser.Scene): void {
       });
     }
   }
-  for (const e of EMOTES) addCanvas(scene, TEX.emote(e), drawEmoteBubble(e));
+  for (const e of ALL_EMOTES) addCanvas(scene, TEX.emote(e), drawEmoteBubble(e));
   addCanvas(scene, TEX.shadowSmall, drawShadow(14, 5));
   addCanvas(scene, TEX.shadowLarge, drawShadow(22, 7));
   addCanvas(scene, TEX.petal, drawPetal());
@@ -138,6 +148,11 @@ export function registerStaticTextures(scene: Phaser.Scene): void {
   addCanvas(scene, TEX.cloud, drawCloudShadow());
   addCanvas(scene, TEX.heartSpark, drawHeartSpark());
   addCanvas(scene, TEX.animTiles, drawAnimTiles());
+  addCanvas(scene, TEX.note, drawNote());
+  addCanvas(scene, TEX.snowflake, drawSnowflake());
+  addCanvas(scene, TEX.bulb, drawBulb());
+  addCanvas(scene, TEX.star, drawStar());
+  addCanvas(scene, TEX.rainbow, drawRainbow())?.setFilter(Phaser.Textures.FilterMode.LINEAR);
   BUTTERFLY_COLORS.forEach((color, i) => twoFrameAnim(scene, TEX.butterfly(i), drawButterflySheet(color), 7, 6, 7));
   BIRDS.forEach(([body, wing], i) => twoFrameAnim(scene, TEX.bird(i), drawBirdSheet(body, wing), 9, 6, 6));
   registerFarmTextures(scene);

@@ -49,8 +49,42 @@ GitHub Pages + GitHub Actions.
   târnăcop, undiță; 6–0 semințe/obiecte; sau rotița mouse-ului); **Space** sau click pe un tile din apropiere =
   folosește unealta; **E** = interacțiune (magazin, cufăr, lada de livrare, pat, recoltare, cules, animale);
   **I** = rucsac și crafting; **B** = Build Mode (**R** rotește, **Space**/click amplasează, **Q** ridică,
-  **Esc** iese); **J** = jurnalul cu obiective; **Z X C V** = emote-uri.
+  **Esc** iese); **J** = jurnalul cu obiective; **Z X C V** = emote-uri; **H K N F** = gesturi de cuplu
+  (îmbrățișare, pupic, dans, artificii); **G** = cheamă partenerul; **L** = scrisori, album și legătura; **P** = poză.
   Pe telefon: joystick virtual, butonul mare ⛏ (folosește), butonul ✋ (interacțiune), hotbar atingibil.
+
+### Viața în doi
+
+Funcții gândite pentru un cuplu care joacă sute de ore, inclusiv în momente diferite ale zilei.
+Analiza completă, cele 32 de idei evaluate și roadmap-ul sunt în [`docs/IDEAS.md`](docs/IDEAS.md).
+
+- **Scrisori de dragoste** (**L** sau 💌): scrii un bilet de maximum 280 de caractere, opțional cu un cadou
+  din rucsac. Partenerul îl găsește când intră, chiar dacă tu nu mai ești online, și îl despachetează o
+  singură dată.
+- **Zile împreună și coșul-cadou zilnic**: la prima intrare din fiecare zi te așteaptă la ușă un coș cu
+  semințe, fructe și monede. E mai generos dacă partenerul a trecut deja pe acolo sau dacă aveți o serie de
+  zile jucate împreună.
+- **Legătura (Bond)**: crește când stați aproape unul de altul, când vă îmbrățișați, vă scrieți sau vă puneți
+  dorințe. Fiecare nivel deblochează ceva: îmbrățișare (1), pupic (2), dans (3), urme de inimioare când
+  mergeți împreună (4), dorințe duble (5), strălucire noaptea (7), artificii (10).
+- **Gesturi de cuplu**: au un efect comun când le faceți unul lângă altul (o explozie de inimioare, inimioare
+  plutitoare, note muzicale, artificii). Partenerul le vede în timp real.
+- **Busola și chemarea**: o săgeată-inimă la marginea ecranului arată încotro e partenerul și la ce distanță.
+  Cu **G** îl chemi; el primește un banner.
+- **Stele căzătoare**: noaptea, pe cer senin, trec stele. Sunt calculate din ceasul serverului, deci le
+  vedeți în același moment. Apeși **E** ca să-ți pui o dorință și primești Stardust (uneori o Wish Star rară
+  sau semințe). **Sâmbăta noaptea plouă cu stele.** O dorință pusă lângă partener contează pentru legătură.
+- **Calendar real**: în decembrie, ianuarie și februarie ploaia devine ninsoare. Între 1 decembrie și 6
+  ianuarie casele au beculețe colorate. De Crăciun și de Revelion sunt artificii noaptea, de Valentine's Day
+  plutesc inimioare, iar pe 29–31 octombrie casele au lampioane portocalii.
+- **Aniversările lumii**: o săptămână, 50/100/200/300/500 de zile, fiecare lună și fiecare an de la crearea
+  lumii aduc un banner și artificii toată noaptea.
+- **Curcubeu**: apare când ploaia se oprește ziua.
+- **Albumul amintirilor** (**L** → Album): tot ce găsiți (recolte, pești, fructe de pădure, produse de la
+  animale, mâncăruri, comori) intră automat în albumul comun, cu numele celui care l-a găsit primul.
+  Recompensele vin la 5, 15, 30, 45 și la albumul complet.
+- **Mod foto** (**P** sau 📷): un polaroid cu locul, numele voastre, data și „ziua N împreună”, gata de
+  salvat sau de trimis.
 
 ### Ferma și economia
 
@@ -280,6 +314,10 @@ src/
 │   │                        #   animale), progression.ts (niveluri, obiective, deblocări), growth.ts,
 │   │                        #   Economy.ts (toate tranzacțiile)
 │   ├── audio/sfx.ts         # efecte sonore sintetizate (Web Audio)
+│   ├── economy/Couple.ts    # zile împreună, legătură, scrisori, dorințe, album
+│   ├── systems/             # ... TogetherSystem (gesturi, busolă), SkySystem (stele), CelebrationSystem
+│   ├── time/calendar.ts     # sărbători reale și aniversările lumii
+│   ├── fx/effects.ts        # inimioare, note, artificii, scântei
 │   ├── art/                 # pixel art procedural: personaje, natură, clădiri, interioare, teren, efecte
 │   └── input/               # tastatură + joystick virtual
 └── ui/                      # ecrane și HUD (React)
@@ -308,6 +346,12 @@ worlds/{worldId}/
   state/inventories/{uid} { started, items/{id}: n, tools/{hoe|can|axe|pick}: 1–4, tools/rod: 1, energy, water }
   state/chests/{home|farm|b_tx_ty}/{id}: n     # cufere comune (și cele construite)
   state/nodes/{t|r|o|f}_{tx}_{ty} { until }     # copaci/pietre/minereuri/cules epuizate până la
+  state/days/{YYYY-MM-DD}/{uid}: true           # cine a jucat în ce zi (revendică și coșul-cadou)
+  state/bond { xp }                             # legătura cuplului
+  state/letters/{id} { from, to, text, at, item?, n?, read?, claimed? }   # scrisori, cu cadou opțional
+  state/wishes/{uid}/{secunda stelei}: true     # dorințele puse pe stele căzătoare
+  state/album/{item} { by, at }                 # albumul: cine a găsit primul
+  state/albumClaims/m{n}: true                  # recompensele albumului, o singură dată
   state/{system}/...                            # sistemele viitoare (animale, construcții, quest-uri)
 users/{uid}/worlds/{worldId} { name, joinedAt } # „Your worlds”
 ```
@@ -331,6 +375,12 @@ users/{uid}/worlds/{worldId} { name, joinedAt } # „Your worlds”
 - `state/world.start` se poate pune doar la crearea lumii (în primele 10 minute) și nu se mai schimbă.
 - Limită cunoscută: fără Cloud Functions (planul Blaze, cu costuri), un client modificat poate încă scrie XP
   sau obiecte în limitele de mai sus. Regulile opresc salturile mari, conținutul blocat și duplicările.
+- **Datele cuplului**: o zi jucată se marchează doar pentru tine și nu se mai șterge. Legătura doar crește,
+  cu cel mult 60 pe scriere. O scrisoare se trimite doar celuilalt membru, semnată cu propriul uid; după
+  trimitere nu mai poate fi modificată, iar expeditorul nu o poate șterge sau despacheta. Destinatarul o poate
+  marca citită, poate despacheta cadoul o singură dată și o poate arunca doar după ce a scos cadoul. Dorințele
+  se scriu doar pentru tine. O intrare din album rămâne a celui care a găsit-o primul. Recompensele albumului se
+  revendică o singură dată.
 - Orice altă secțiune din `state/` e respinsă: un sistem nou își adaugă propriile reguli.
 
 Nivelurile din reguli (culturi și construcții) sunt copiate din `CROP_LEVELS` (`catalog.ts`) și `BUILDABLES`

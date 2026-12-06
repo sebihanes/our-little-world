@@ -1979,3 +1979,563 @@ kbd {
     transition: none !important;
   }
 }
+
+/* ================================================================== couple */
+
+.hud__left {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  justify-items: start;
+}
+
+.hud-btn--icon {
+  position: relative;
+  min-width: 40px;
+  padding: 6px 9px;
+  font-size: 17px;
+  line-height: 1;
+}
+.hud-btn__badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--rose);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  animation: beat 1.4s ease-in-out infinite;
+}
+
+.couple-badge {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  border: 2px solid #f3c2cf;
+  background: rgba(255, 240, 244, 0.92);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.couple-badge__heart {
+  color: var(--rose);
+  font-size: 14px;
+  animation: beat 2.2s ease-in-out infinite;
+}
+.couple-badge__bar {
+  width: 54px;
+  height: 6px;
+  border-radius: 3px;
+  background: #f6dbe2;
+  overflow: hidden;
+}
+.couple-badge__bar span,
+.album__bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #f48fb8, var(--rose));
+  border-radius: inherit;
+  transition: width 0.5s ease;
+}
+.couple-badge__days {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+/* emote bar: couple moves */
+.emote-bar__sep {
+  display: block;
+  width: 70%;
+  height: 2px;
+  margin: 2px auto;
+  border-radius: 1px;
+  background: var(--line);
+}
+.emote-btn--locked img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.emote-btn__lock {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  font-size: 10px;
+}
+
+/* banners */
+.celebrate {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  z-index: 15;
+  transform: translateX(-50%);
+  width: min(440px, 92vw);
+  padding: 14px 20px 10px;
+  border-radius: 18px;
+  border: 3px solid #f6b8c8;
+  background: rgba(255, 249, 244, 0.97);
+  box-shadow: 0 8px 0 rgba(92, 52, 70, 0.16), var(--shadow);
+  text-align: center;
+  cursor: pointer;
+  animation: pop 0.4s cubic-bezier(0.2, 1.4, 0.5, 1);
+}
+.celebrate--gift,
+.celebrate--anniversary {
+  border-color: #ffd86a;
+}
+.celebrate--wish,
+.celebrate--festival {
+  border-color: #b9a4f0;
+  background: rgba(250, 247, 255, 0.97);
+}
+.celebrate--call {
+  top: 12%;
+  border-color: var(--coral);
+}
+.celebrate__icon {
+  font-size: 30px;
+  line-height: 1;
+  margin-bottom: 4px;
+  animation: beat 1.6s ease-in-out infinite;
+}
+.celebrate__title {
+  font-family: var(--font-pixel);
+  font-size: 20px;
+  color: var(--coral-dark);
+}
+.celebrate ul {
+  margin: 8px 0 4px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.celebrate__hint {
+  font-size: 10px;
+  color: var(--ink-soft);
+  opacity: 0.7;
+}
+
+/* compass */
+.compass {
+  position: absolute;
+  z-index: 6;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  transition:
+    left 0.25s ease,
+    top 0.25s ease;
+}
+.compass__arrow {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 240, 244, 0.95);
+  border: 2px solid var(--rose);
+  color: var(--rose);
+  font-size: 16px;
+  box-shadow: var(--shadow);
+}
+.compass__label {
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: rgba(255, 248, 238, 0.92);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.compass--away {
+  left: 50%;
+  top: calc(max(12px, env(safe-area-inset-top)) + 118px);
+  flex-direction: row;
+  padding: 5px 12px;
+  border-radius: 12px;
+  border: 2px solid #f3c2cf;
+  background: rgba(255, 240, 244, 0.95);
+  font-size: 12px;
+  font-weight: 800;
+}
+.compass__heart {
+  color: var(--rose);
+}
+
+/* shooting star */
+.star-btn {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 96px);
+  transform: translateX(-50%);
+  z-index: 8;
+  padding: 10px 18px;
+  border-radius: 16px;
+  border: 2px solid #b9a4f0;
+  background: rgba(36, 30, 70, 0.88);
+  color: #fff4cf;
+  font-weight: 800;
+  font-size: 15px;
+  box-shadow: 0 0 24px rgba(255, 240, 180, 0.45);
+  animation: glow-pulse 1.2s ease-in-out infinite;
+}
+.star-btn kbd {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.18);
+}
+@keyframes glow-pulse {
+  50% {
+    box-shadow: 0 0 34px rgba(255, 240, 180, 0.8);
+  }
+}
+
+/* the "Us" panel */
+.panel--us {
+  width: min(600px, 100%);
+}
+.letters,
+.album,
+.bond {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.letter-compose {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #fff5f7;
+  border: 2px dashed #f3c2cf;
+}
+.letter-compose__text {
+  resize: vertical;
+  min-height: 70px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.letter-compose__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.letter-compose__gift {
+  flex: 1;
+  min-width: 140px;
+  min-height: 36px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.letter-compose__qty {
+  width: 64px;
+  min-height: 36px;
+  padding: 4px 8px;
+}
+.letter-compose__count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+.letter-list {
+  display: grid;
+  gap: 8px;
+}
+.letter {
+  position: relative;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fffdf8;
+  border: 2px solid var(--line);
+  box-shadow: 0 2px 0 rgba(92, 52, 70, 0.08);
+}
+.letter--new {
+  border-color: var(--rose);
+  background: #fff5f7;
+}
+.letter__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.letter__text {
+  margin: 6px 0 2px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+}
+.letter__gift {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #fff7d6;
+  font-size: 13px;
+  font-weight: 700;
+}
+.letter__remove {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  border: 2px solid var(--line);
+  background: #fff;
+  color: var(--ink-soft);
+}
+
+.album__summary {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.album__bar {
+  height: 8px;
+  border-radius: 4px;
+  background: #f6dbe2;
+  overflow: hidden;
+}
+.album__milestones {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.milestone {
+  min-width: 44px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 2px solid var(--line);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.milestone--ready {
+  border-color: #f2c75c;
+  background: #fff7d6;
+  color: var(--ink);
+  animation: beat 1.4s ease-in-out infinite;
+}
+.milestone--done {
+  border-color: #9be36a;
+  color: #4e8a3a;
+}
+.album__group h3 {
+  margin: 4px 0 6px;
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  font-weight: 600;
+}
+.album__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 5px;
+}
+.album__cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  border: 2px solid var(--line);
+  background: #fff;
+}
+.album__cell--unknown img {
+  filter: brightness(0);
+  opacity: 0.18;
+}
+.album__who {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--coral);
+}
+.album__who--partner {
+  background: #6fa8dc;
+}
+
+.bond__hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.bond__hero > div:last-child {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+}
+.bond__heart {
+  position: relative;
+  font-size: 64px;
+  line-height: 1;
+  color: var(--rose);
+  animation: beat 2s ease-in-out infinite;
+}
+.bond__heart span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-bottom: 6px;
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  color: #fff;
+}
+.bond__title {
+  font-family: var(--font-pixel);
+  font-size: 20px;
+}
+.bond__stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.bond__stats > div {
+  display: grid;
+  justify-items: center;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: #fff;
+  border: 2px solid var(--line);
+  font-size: 11px;
+  color: var(--ink-soft);
+  font-weight: 700;
+  text-align: center;
+}
+.bond__stats strong {
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  color: var(--ink);
+}
+.bond__perks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.perk {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: #fff;
+  opacity: 0.6;
+  font-size: 13px;
+}
+.perk--on {
+  opacity: 1;
+  border-color: #f3c2cf;
+  background: #fff5f7;
+}
+.perk__lvl {
+  min-width: 38px;
+  text-align: center;
+  font-weight: 800;
+  color: var(--rose);
+}
+.perk kbd {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--cream-2);
+  font-size: 11px;
+}
+
+/* photo */
+.photo-backdrop {
+  z-index: 30;
+}
+.photo {
+  display: grid;
+  gap: 10px;
+  width: min(560px, 100%);
+  animation: pop 0.35s ease-out;
+}
+.photo__img {
+  width: 100%;
+  border-radius: 6px;
+  box-shadow: 0 14px 30px rgba(40, 24, 36, 0.4);
+  transform: rotate(-1.5deg);
+}
+.photo .btn-row {
+  justify-content: center;
+  margin-top: 4px;
+}
+.photo a.btn {
+  text-decoration: none;
+}
+
+@media (max-width: 520px) {
+  .couple-badge__days {
+    display: none;
+  }
+  .celebrate__title {
+    font-size: 17px;
+  }
+}
+
+/* the pixel font draws "fi" as a broken ligature */
+.album__group h3,
+.celebrate__title,
+.bond__title,
+.panel__head h2 {
+  font-variant-ligatures: none;
+}
+
+/* couple moves fold behind a heart on small screens */
+.emote-btn--toggle {
+  display: none;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--rose);
+}
+@media (max-width: 700px), (max-height: 760px) {
+  .emote-btn--toggle {
+    display: grid;
+  }
+  .emote-bar:not(.emote-bar--open) .emote-btn--couple {
+    display: none;
+  }
+}
+
+/* on keyboards the "E Make a wish" prompt is enough */
+@media (pointer: fine) {
+  .star-btn {
+    display: none;
+  }
+}

@@ -86,7 +86,14 @@ trebuie să fie ceva **obținut prin gameplay**.
   curentă în loc să anuleze, așa că testele cu tranzacții trebuie să țină `state` abonat, ca jocul.
 - Lumea e generată determinist (`WORLD_SEED`); interioarele (casă, peșteră) sunt în același spațiu de coordonate,
   la dreapta hărții exterioare, deci zona = poziția. Ora și vremea derivă din ceasul serverului (fără scrieri).
-- Verificare vizuală: `/?preview` (doar `npm run dev`; parametri `x`, `y`, `hour`, `rain`, `partner`, `island`, `rich`, `wild`, `level`, `house`),
-  capturi cu Chrome headless (puppeteer-core în scratchpad). În dev, jocul e expus ca `window.__game`.
+- Verificare vizuală: `/?preview` (doar `npm run dev`; parametri `x`, `y`, `hour`, `rain`, `partner`, `island`, `rich`, `wild`, `level`, `house`,
+  plus `date=YYYY-MM-DD` (sărbători), `age=N` (lumea creată acum N zile), `star=1` (o stea în fiecare slot), `bond=N`),
+  capturi cu Chrome headless (puppeteer-core într-un folder temporar). Capturile de citit se copiază în `.shots/`
+  (ignorat de git), pentru că citirile în afara repo-ului sunt blocate. În dev, jocul e expus ca `window.__game`.
 - Phaser RenderTexture nu mai acceptă desene după `resize()`: realocă (vezi `LightingSystem.allocate`).
+- Funcțiile de cuplu (zile împreună, coș-cadou, legătură, scrisori, dorințe, album) sunt în `economy/Couple.ts`;
+  gesturile și busola în `systems/TogetherSystem.ts`, stelele în `systems/SkySystem.ts`, sărbătorile, aniversările
+  și curcubeul în `systems/CelebrationSystem.ts` + `time/calendar.ts`, iar UI-ul în `ui/components/CoupleHud.tsx`.
+  Ideile evaluate și roadmap-ul sunt în `docs/IDEAS.md`. Evenimentele de pe cer și calendarul sunt deterministe (fără scrieri).
+- Heredoc-urile cu apostrof din Bash pot eșua în acest mediu: pentru fișiere folosește Write sau `node -` cu `<<'JS'`.
 - Răspunde proprietarului în limba română.

@@ -33,6 +33,10 @@ export interface GameNetwork {
   subscribeRemotes(cb: (players: RemotePlayerState[]) => void): () => void;
   /** Current server time (ms); drives the shared day/night cycle and weather. */
   serverNow(): number;
+  /** The other member of the world, once they joined (null before). */
+  partnerUid(): string | null;
+  /** When the world was created (ms), for anniversaries; null until known. */
+  worldCreatedAt(): number | null;
   /** Shared world state for one system, stored under worlds/{id}/state/{key}. */
   subscribeWorldState(key: string, cb: (value: unknown) => void): () => void;
   setWorldState(key: string, value: Record<string, unknown>): Promise<void>;

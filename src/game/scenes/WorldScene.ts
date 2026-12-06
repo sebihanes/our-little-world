@@ -6,7 +6,7 @@ import { CAMERA, CHUNK_TILES, TILE } from '../config';
 import { DEPTH } from '../depth';
 import { LocalPlayer } from '../entities/LocalPlayer';
 import { RemotePlayer } from '../entities/RemotePlayer';
-import { GameEvent, gameEvents, type ClockEvent, type MinimapEvent } from '../events';
+import { GameEvent, gameEvents, type ClockEvent, type MinimapEvent, type PhotoEvent } from '../events';
 import { InputController } from '../input/InputController';
 import type { GameNetwork, RemotePlayerState } from '../network';
 import { AmbientSystem } from '../systems/AmbientSystem';
@@ -20,9 +20,14 @@ import { ZoneSystem } from '../systems/ZoneSystem';
 import { FarmSystem, type ObjectView } from '../systems/FarmSystem';
 import { BuildSystem } from '../systems/BuildSystem';
 import { AnimalSystem } from '../systems/AnimalSystem';
+import { TogetherSystem } from '../systems/TogetherSystem';
+import { SkySystem } from '../systems/SkySystem';
+import { CelebrationSystem } from '../systems/CelebrationSystem';
+import type { Couple } from '../economy/Couple';
 import { GATES } from '../economy/progression';
 import type { Economy } from '../economy/Economy';
 import { skyAt, weatherAt } from '../time/worldClock';
+import { calendarNow, festivalsOn } from '../time/calendar';
 import { OBJECTS, type ObjectDef } from '../world/objectCatalog';
 import { REGIONS } from '../world/regions';
 import { getWorldMap, objectColliders, regionAtPx, zoneAt, type WorldMap, type ZoneId } from '../world/worldMap';
@@ -134,11 +139,15 @@ export class WorldScene extends Phaser.Scene {
         .add(farm)
         .add(new BuildSystem(economy, farm, this.objectViews, (x, y, w, h) => this.addBlocker(x, y, w, h)))
         .add(new AnimalSystem(economy, farm));
+      const couple = this.registry.get('couple') as Couple | undefined;
+      if (couple) this.systems.add(new TogetherSystem(couple)).add(new SkySystem(couple, farm));
     }
+    this.systems.add(new CelebrationSystem());
 
     this.unsubscribeRemotes = this.network.subscribeRemotes((players) => this.syncRemotes(players));
 
     gameEvents.on(GameEvent.Emote, this.playEmote, this);
+    gameEvents.on(GameEvent.Snapshot, this.takePhoto, this);
     const emoteKeys = ['Z', 'X', 'C', 'V'];
     emoteKeys.forEach((key, i) => this.input.keyboard?.on(`keydown-${key}`, () => this.playEmote(EMOTES[i])));
 
@@ -401,13 +410,26 @@ export class WorldScene extends Phaser.Scene {
         day: this.env.sky.day,
         weather: this.env.weather.kind,
         phase: this.env.sky.phase,
+        snow: this.env.weather.kind !== 'clear' && festivalsOn(calendarNow(this.env.now)).some((f) => f.snow),
       } satisfies ClockEvent);
     }
+  }
+
+  // ---------------- photos ----------------
+
+  /** Captures the game canvas (without the HTML HUD) for the polaroid. */
+  private takePhoto(): void {
+    const place = REGIONS[regionAtPx(this.map, this.local.sprite.x, this.local.sprite.y)]?.name ?? 'Our Little World';
+    this.game.renderer.snapshot((image) => {
+      gameEvents.emit(GameEvent.SnapshotReady, image instanceof HTMLImageElement ? ({ image, place } satisfies PhotoEvent) : null);
+    });
   }
 
   // ---------------- multiplayer ----------------
 
   private playEmote(type: EmoteType): void {
+    // couple moves and calls go through TogetherSystem (bond locks, effects)
+    if (!(EMOTES as readonly string[]).includes(type)) return;
     this.local.character.showEmote(type);
     this.network.sendEmote(type);
   }
@@ -434,6 +456,7 @@ export class WorldScene extends Phaser.Scene {
 
   private cleanup(): void {
     gameEvents.off(GameEvent.Emote, this.playEmote, this);
+    gameEvents.off(GameEvent.Snapshot, this.takePhoto, this);
     this.scale.off(Phaser.Scale.Events.RESIZE, this.applyZoom, this);
     this.unsubscribeRemotes?.();
     this.unsubscribeRemotes = null;

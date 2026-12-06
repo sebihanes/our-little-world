@@ -133,7 +133,7 @@
             "emote": {
               ".validate": "newData.hasChildren(['type', 'at'])",
               "type": {
-                ".validate": "newData.val() === 'heart' || newData.val() === 'happy' || newData.val() === 'music' || newData.val() === 'flower'"
+                ".validate": "newData.val() === 'heart' || newData.val() === 'happy' || newData.val() === 'music' || newData.val() === 'flower' || newData.val() === 'hug' || newData.val() === 'kiss' || newData.val() === 'dance' || newData.val() === 'fireworks' || newData.val() === 'call'"
               },
               "at": {
                 ".validate": "newData.isNumber() && newData.val() <= now"
@@ -403,6 +403,87 @@
           "cleared": {
             "$key": {
               ".write": "auth != null && (root.child('worlds').child($worldId).child('slots/owner/uid').val() === auth.uid || root.child('worlds').child($worldId).child('slots/partner/uid').val() === auth.uid) && newData.exists() && $key.matches(/^[trw]_[0-9]{1,3}_[0-9]{1,3}$/)",
+              ".validate": "newData.val() === true"
+            }
+          },
+          "days": {
+            "$day": {
+              ".validate": "$day.matches(/^20[0-9]{2}-[01][0-9]-[0-3][0-9]$/)",
+              "$uid": {
+                ".write": "auth != null && (root.child('worlds').child($worldId).child('slots/owner/uid').val() === auth.uid || root.child('worlds').child($worldId).child('slots/partner/uid').val() === auth.uid) && auth.uid === $uid && newData.exists()",
+                ".validate": "newData.val() === true"
+              }
+            }
+          },
+          "bond": {
+            ".write": "auth != null && (root.child('worlds').child($worldId).child('slots/owner/uid').val() === auth.uid || root.child('worlds').child($worldId).child('slots/partner/uid').val() === auth.uid) && newData.exists()",
+            ".validate": "newData.hasChildren(['xp'])",
+            "xp": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 10000000 && (data.exists() ? newData.val() >= data.val() && newData.val() - data.val() <= 60 : newData.val() <= 60)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "letters": {
+            "$letter": {
+              ".write": "auth != null && (root.child('worlds').child($worldId).child('slots/owner/uid').val() === auth.uid || root.child('worlds').child($worldId).child('slots/partner/uid').val() === auth.uid) && $letter.matches(/^l[0-9a-z]{6,24}$/) && ((!data.exists() && newData.child('from').val() === auth.uid) || (data.exists() && data.child('to').val() === auth.uid && (newData.exists() || !data.child('item').exists() || data.child('claimed').val() === true)))",
+              ".validate": "newData.hasChildren(['from', 'to', 'text', 'at'])",
+              "from": {
+                ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val() === auth.uid)"
+              },
+              "to": {
+                ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val() !== auth.uid && (newData.val() === root.child('worlds').child($worldId).child('slots/owner/uid').val() || newData.val() === root.child('worlds').child($worldId).child('slots/partner/uid').val()))"
+              },
+              "text": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 280 && (!data.exists() || newData.val() === data.val())"
+              },
+              "at": {
+                ".validate": "newData.isNumber() && (data.exists() ? newData.val() === data.val() : newData.val() <= now + 60000)"
+              },
+              "item": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-z][a-zA-Z_]{1,31}$/) && (data.exists() ? newData.val() === data.val() : !root.child('worlds').child($worldId).child('state/letters').child($letter).exists())"
+              },
+              "n": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 999 && (data.exists() ? newData.val() === data.val() : !root.child('worlds').child($worldId).child('state/letters').child($letter).exists())"
+              },
+              "read": {
+                ".validate": "newData.isBoolean() && (data.val() !== true || newData.val() === true)"
+              },
+              "claimed": {
+                ".validate": "newData.isBoolean() && (data.val() !== true || newData.val() === true) && (newData.val() === false || newData.parent().child('item').exists())"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "wishes": {
+            "$uid": {
+              ".write": "auth != null && (root.child('worlds').child($worldId).child('slots/owner/uid').val() === auth.uid || root.child('worlds').child($worldId).child('slots/partner/uid').val() === auth.uid) && auth.uid === $uid",
+              "$slot": {
+                ".validate": "$slot.matches(/^[0-9]{9,11}$/) && newData.val() === true"
+              }
+            }
+          },
+          "album": {
+            "$item": {
+              ".write": "auth != null && (root.child('worlds').child($worldId).child('slots/owner/uid').val() === auth.uid || root.child('worlds').child($worldId).child('slots/partner/uid').val() === auth.uid) && newData.exists() && $item.matches(/^[a-z][a-zA-Z_]{1,31}$/)",
+              ".validate": "newData.hasChildren(['by', 'at'])",
+              "by": {
+                ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val() === auth.uid)"
+              },
+              "at": {
+                ".validate": "newData.isNumber() && (data.exists() ? newData.val() === data.val() : newData.val() <= now + 60000)"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "albumClaims": {
+            "$m": {
+              ".write": "auth != null && (root.child('worlds').child($worldId).child('slots/owner/uid').val() === auth.uid || root.child('worlds').child($worldId).child('slots/partner/uid').val() === auth.uid) && newData.exists() && $m.matches(/^m[0-9]{1,3}$/)",
               ".validate": "newData.val() === true"
             }
           },

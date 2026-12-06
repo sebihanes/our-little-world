@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { TEX } from '../art/textures';
 import { DEPTH } from '../depth';
+import { GameEvent, gameEvents } from '../events';
+import { calendarNow, festivalsOn } from '../time/calendar';
 import type { GameSystem, WorldContext } from './GameSystem';
 import type { LightingSystem } from './LightingSystem';
 
@@ -12,6 +14,10 @@ export class WeatherSystem implements GameSystem {
   readonly id = 'weather';
   private ctx!: WorldContext;
   private rain!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private snow!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private winter = false;
+  private winterCheckedAt = -Infinity;
+  private wasSnowing = false;
   private splashes!: Phaser.GameObjects.Particles.ParticleEmitter;
   private clouds: Phaser.GameObjects.Image[] = [];
   private nextStrike = 0;
@@ -36,6 +42,20 @@ export class WeatherSystem implements GameSystem {
     });
     this.rain.setDepth(DEPTH.weather);
     this.rain.addEmitZone({ type: 'random', source: this.rainArea, quantity: 1 } as Phaser.Types.GameObjects.Particles.EmitZoneData);
+
+    this.snow = scene.add.particles(0, 0, TEX.snowflake, {
+      lifespan: 5200,
+      speedY: { min: 18, max: 34 },
+      speedX: { min: -12, max: 12 },
+      scale: { min: 0.5, max: 1 },
+      alpha: { start: 0.95, end: 0.2 },
+      rotate: { min: 0, max: 360 },
+      frequency: 60,
+      quantity: 0,
+      emitting: false,
+    });
+    this.snow.setDepth(DEPTH.weather);
+    this.snow.addEmitZone({ type: 'random', source: this.rainArea, quantity: 1 } as Phaser.Types.GameObjects.Particles.EmitZoneData);
 
     this.splashes = scene.add.particles(0, 0, TEX.splash, {
       lifespan: 260,
@@ -67,7 +87,25 @@ export class WeatherSystem implements GameSystem {
     const outdoors = env.zone === 'overworld';
     const w = env.weather;
     const v = env.view;
-    const rain = outdoors ? w.rain : 0;
+    if (env.now - this.winterCheckedAt > 60_000) {
+      this.winterCheckedAt = env.now;
+      this.winter = festivalsOn(calendarNow(env.now)).some((f) => f.snow);
+    }
+    // in winter the rain falls as snow, and grey days bring a light flurry
+    const snowAmount = this.winter && outdoors ? Math.min(1, Math.max(w.rain, w.clouds > 0.5 ? (w.clouds - 0.5) * 1.4 : 0)) : 0;
+    const rain = outdoors && !this.winter ? w.rain : 0;
+    if (snowAmount > 0.05) {
+      this.snow.emitting = true;
+      this.snow.setPosition(v.x - 40, v.y - 60);
+      this.rainArea.setSize(v.width + 80, v.height + 40);
+      this.snow.quantity = Math.max(1, Math.round((snowAmount * (env.lowPower ? 0.5 : 1) * (v.width * v.height)) / 14000));
+      this.snow.speedX = w.wind * 25;
+      if (!this.wasSnowing) gameEvents.emit(GameEvent.Hint, 'It’s snowing ❄');
+      this.wasSnowing = true;
+    } else {
+      this.snow.emitting = false;
+      if (snowAmount < 0.01) this.wasSnowing = false;
+    }
 
     // rain covers the view plus a margin upwind
     const density = rain * (env.lowPower ? 0.55 : 1);
@@ -87,7 +125,7 @@ export class WeatherSystem implements GameSystem {
       this.splashes.emitting = false;
     }
     this.dim.setPosition(v.x - 4, v.y - 4).setSize(v.width + 8, v.height + 8);
-    this.dim.setFillStyle(0x40506a, rain * 0.18);
+    this.dim.setFillStyle(this.winter ? 0x8a98b8 : 0x40506a, this.winter ? snowAmount * 0.12 : rain * 0.18);
 
     // storms: lightning flashes now and then
     if (outdoors && w.storm) {
@@ -119,6 +157,7 @@ export class WeatherSystem implements GameSystem {
 
   destroy(): void {
     this.rain.destroy();
+    this.snow.destroy();
     this.splashes.destroy();
     this.dim.destroy();
     this.clouds.forEach((c) => c.destroy());

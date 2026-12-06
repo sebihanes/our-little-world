@@ -160,3 +160,6 @@ vite.config.ts.timestamp-*
 !.env.example
 !.env.emulator
 !.env
+
+# local screenshots from visual checks
+.shots/

@@ -557,6 +557,19 @@ export class Economy {
     }
   }
 
+  /** Pays a reward into the shared wallet, in steps the database rules accept. */
+  async addCoins(n: number): Promise<boolean> {
+    for (let left = Math.floor(n); left > 0; left -= MAX_WALLET_STEP) {
+      if (!(await this.txWallet(Math.min(left, MAX_WALLET_STEP)))) return false;
+    }
+    return true;
+  }
+
+  /** Shared XP for the world (and a skill), e.g. for couple activities. */
+  rewardXp(skill: Skill, amount: number): void {
+    this.gainXp(skill, amount);
+  }
+
   // ---------------------------------------------------------------- farm actions
 
   /** Digs the given plot keys. Returns how many were tilled. */

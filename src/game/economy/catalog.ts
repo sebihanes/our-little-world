@@ -171,6 +171,9 @@ items.push(
   { id: 'omelette', name: 'Omelette', kind: 'food', sell: 120, energy: 40, description: 'Fluffy. Restores 40 energy.' },
   { id: 'cheese', name: 'Cheese', kind: 'food', sell: 260, energy: 30, description: 'Aged with love. Restores 30 energy.' },
   { id: 'cake', name: 'Strawberry Cake', kind: 'food', sell: 600, energy: 100, description: 'For special days. Restores 100 energy.' },
+  // from wishes on shooting stars
+  { id: 'stardust', name: 'Stardust', kind: 'material', sell: 25, description: 'Glittering dust left by a wish on a shooting star.' },
+  { id: 'wishStar', name: 'Wish Star', kind: 'crafted', sell: 400, description: 'A little star that granted your wish. Still warm.' },
 );
 
 for (const f of FISH) {
